@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <!-- Las notas no salen del dispositivo: el navegador impide a esta página conectar con cualquier servidor o cargar nada de fuera. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; object-src blob:; frame-src blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; object-src blob:; frame-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="google" content="notranslate">
 <meta name="referrer" content="no-referrer">
 <title>MindMap</title>
@@ -77,7 +77,7 @@ input[type=search],.field input{width:100%;min-width:0;padding:8px 10px;border:1
 .barra{display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 #arbol summary{display:flex;align-items:center}#arbol summary::before{content:"▸";width:14px;flex:none}#arbol details[open]>summary::before{content:"▾"}#arbol summary::-webkit-details-marker{display:none}
 #arbol summary span{flex:1}#arbol summary button{border:0;background:none;color:var(--muted);padding:2px 9px;border-radius:6px;font-weight:700}#arbol summary button:hover{background:var(--bg)}
-.menu{display:flex;flex-direction:column;gap:6px}.menu .btn{text-align:left;padding:10px 12px}
+.menu{display:flex;flex-direction:column;gap:6px}.menu .btn{text-align:left;white-space:normal;padding:10px 12px}
 dialog.ancho{width:min(720px,calc(100vw - 24px))}
 .tarjeta{border:1px solid var(--line);border-radius:10px;height:min(50vh,460px);display:flex;flex-direction:column;overflow:hidden}
 .tarjeta .tapa{margin:auto;text-align:center;padding:20px;font-size:1.4rem;font-weight:700;overflow-wrap:anywhere}.tarjeta .tapa small{display:block;font-size:.85rem;font-weight:400;color:var(--muted);margin-top:8px}
@@ -100,6 +100,10 @@ dialog.ancho{width:min(720px,calc(100vw - 24px))}
 .leer .tabla{overflow-x:auto}.leer table{border-collapse:collapse}
 .leer td,.leer th{border:1px solid var(--line);padding:5px 10px;text-align:left}
 .leer img{max-width:100%;border-radius:6px}
+.leer img[data-diag]{background:#fff;max-height:80vh;padding:8px;cursor:pointer}.leer img[data-diag]:hover{outline:2px solid var(--accent)}
+#dg{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden}
+#dg[open]{display:flex;flex-direction:column}#dg .barra{flex-wrap:nowrap;padding:max(6px,env(safe-area-inset-top,0)) 10px 6px}#dg .tit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#dg .zona{flex:1;position:relative;min-height:0}#dg iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}#dg .cargando{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:var(--panel);color:var(--muted)}
 .leer mark{background:var(--mark);color:inherit}
 .leer hr{border:0;border-top:1px solid var(--line);margin:1.5em 0}
 .leer li.tarea{list-style:none;margin-left:-1.3em}
@@ -202,7 +206,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const nombre = n => sinMd(base(n.ruta));
 
   /* ---------- Markdown: enlaces y etiquetas ---------- */
-  const EXT_ADJ = /\.(png|jpe?g|gif|webp|svg|avif|bmp|pdf|mp[34]|webm|mov|wav|ogg|m4a|zip|docx?|xlsx?|pptx?|csv|txt|json|canvas|base)$/i;
+  const EXT_ADJ = /\.(png|jpe?g|gif|webp|svg|avif|bmp|pdf|mp[34]|webm|mov|wav|ogg|m4a|zip|docx?|xlsx?|pptx?|csv|txt|json|canvas|base|drawio)$/i, ES_DIAG = /\.drawio(\.svg)?$/i;
   const reFrente = /^---\n(?:[\s\S]*?\n)?---(?:\n|$)/;
   // Devuelve el texto con la misma longitud y el código en blanco: lo que hay en un bloque de código no enlaza.
   function tapaCodigo(t) {
@@ -351,7 +355,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       const l = { tipo, destino }, hay = !destino || resuelve(l, n);
       return ap(`<a href="#" data-tipo="${tipo}" data-d="${esc(destino)}" data-a="${esc(ancla)}"${hay ? '' : ' class="fant" title="Nota sin crear"'}>`) + texto + ap('</a>');
     };
-    const adj = (d, img, alt) => { const r = resuelveAdj(d, n); if (!r) return ap(`<span class="hint">[no encontrado: ${esc(d)}]</span>`); return img && /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i.test(r) ? ap(`<img data-adj="${esc(r)}" alt="${esc(alt)}">`) : ap(`<a href="#" data-abre="${esc(r)}">📎 ${esc(alt || base(r))}</a>`); };
+    const adj = (d, img, alt) => { const r = resuelveAdj(d, n); if (!r) return ap(`<span class="hint">[no encontrado: ${esc(d)}]</span>`); return img && /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i.test(r) ? ap(ES_DIAG.test(r) ? `<img data-adj="${esc(r)}" data-diag tabindex="0" role="button" title="Editar diagrama" alt="${esc(alt || 'Diagrama ' + nomDiag(r))}">` : `<img data-adj="${esc(r)}" alt="${esc(alt)}">`) : ap(`<a href="#" data-abre="${esc(r)}">📎 ${esc(alt || base(r))}</a>`); };
     s = s.replace(/(`+)(?!`)([^\n]*?[^`])\1(?!`)/g, (_, a, c) => ap(`<code>${esc(c.trim() || c)}</code>`));
     s = s.replace(reWiki(), (todo, ex, d, a, al) => {
       d = d.replace(/\\$/, '').trim(); a = (a || '').slice(1).replace(/\\$/, ''); al = al ? al.slice(1) : '';
@@ -440,7 +444,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   let ultimaLectura = 0;
   async function abre(h) {
-    root = h; notas = new Map(); adjuntos = new Map(); repaso = {}; actual = null; urls.forEach(u => URL.revokeObjectURL(u)); urls.clear();
+    root = h; notas = new Map(); adjuntos = new Map(); repaso = {}; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
     gGlobal.olvida(); gLocal.olvida();
     setSync('Leyendo…'); setStatus('');
     try { await enCola(carga); } catch (e) { root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; }
@@ -486,7 +490,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const t = n.txt, g = await escribe(n.ruta, n.crlf ? t.replace(/\n/g, '\r\n') : t);
     n.base = t; n.mod = g.lastModified; n.sucio = n.txt !== t;
   }
-  window.addEventListener('beforeunload', ev => { if (haySucias()) { vacia(); ev.preventDefault(); ev.returnValue = ''; } });
+  window.addEventListener('beforeunload', ev => { if ($('#dg')) { ev.preventDefault(); ev.returnValue = ''; } if (haySucias()) { vacia(); ev.preventDefault(); ev.returnValue = ''; } });
   document.addEventListener('visibilitychange', () => {
     if (!root) return;
     if (document.visibilityState === 'hidden') vacia(); else if (Date.now() - ultimaLectura > 20000) relee();
@@ -885,16 +889,19 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     v.querySelectorAll('[data-m]').forEach(x => x.onclick = () => { ve({ vista: 'nota', modo: x.dataset.m }, true); if (modo === 'editar') $('#txt').focus({ preventScroll: true }); });
     $('#ren').onclick = () => pideRenombrar(n); $('#bor').onclick = () => pideBorrar(n);
     $('#app').style.setProperty('--alto-barra', v.querySelector('.barra').offsetHeight + 'px');
-    if (ed) { conectaEditor(n); if (!n.txt) $('#txt').focus(); } else { const l = $('#leer'); l.innerHTML = n.txt.trim() ? html(n) : '<p class="hint">Nota vacía. Pulsa «Editar» para escribir.</p>'; l.onclick = clicLectura; ponImagenes(l); }
+    if (ed) { conectaEditor(n); if (!n.txt) $('#txt').focus(); } else { const l = $('#leer'); l.innerHTML = n.txt.trim() ? html(n) : '<p class="hint">Nota vacía. Pulsa «Editar» para escribir.</p>'; l.onclick = clicLectura; l.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-diag]')) { e.preventDefault(); editaDiagrama(e.target.dataset.adj); } }; ponImagenes(l); }
   }
   function ponTexto() { // el texto de la nota abierta ha cambiado desde fuera del editor
     const t = $('#txt'); if (t && modo === 'editar') { const s = t.selectionStart, y = t.scrollTop; t.value = actual.txt; t.setSelectionRange(s, s); t.scrollTop = y; }
   }
   const urls = new Map();
-  async function urlAdj(r) { if (!urls.has(r)) urls.set(r, URL.createObjectURL(await adjuntos.get(r).getFile())); return urls.get(r); }
+  // La fecha del archivo va con la dirección: si la imagen o el diagrama cambian, se vuelve a leer.
+  async function urlAdj(r) { const f = await adjuntos.get(r).getFile(), u = urls.get(r); if (u && u.mod === f.lastModified) return u.url; if (u) URL.revokeObjectURL(u.url); const url = URL.createObjectURL(f); urls.set(r, { url, mod: f.lastModified }); return url; }
   function ponImagenes(l) { l.querySelectorAll('img[data-adj]').forEach(async i => { try { i.src = await urlAdj(i.dataset.adj); } catch (e) { i.replaceWith(`[no se pudo leer ${i.dataset.adj}]`); } }); }
   async function clicLectura(e) {
+    const g = e.target.closest('[data-diag]'); if (g) return editaDiagrama(g.dataset.adj);
     const a = e.target.closest('a'); if (!a || a.getAttribute('href') !== '#') return; e.preventDefault();
+    if (a.dataset.abre && ES_DIAG.test(a.dataset.abre)) return editaDiagrama(a.dataset.abre);
     if (a.dataset.abre) { try { const u = await urlAdj(a.dataset.abre), x = document.createElement('a'); x.href = u; if (/\.(svg|html?)$/i.test(a.dataset.abre)) x.download = base(a.dataset.abre); else x.target = '_blank'; x.click(); } catch (er) { setStatus('No se pudo abrir el adjunto: ' + er.message, true); } return; }
     const l = { tipo: a.dataset.tipo, destino: a.dataset.d }, n = l.destino ? resuelve(l, actual) : actual;
     if (!n) return pideNueva(rutaFantasma(l, actual));
@@ -903,7 +910,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
 
   /* ---------- editor ---------- */
-  const BOTONES = [['b', '<b>N</b>', 'Negrita (Ctrl+B)'], ['i', '<i>C</i>', 'Cursiva (Ctrl+I)'], ['s', '<s>T</s>', 'Tachado'], ['m', '<mark>R</mark>', 'Resaltado'], ['nota', '[[ ]] Nota', 'Enlazar otra nota'], ['web', '🔗 Web', 'Enlace a una web (Ctrl+K)'], ['img', '🖼 Imagen', 'Insertar imagen'], ['tabla', '▦ Tabla', 'Insertar tabla'],
+  const BOTONES = [['b', '<b>N</b>', 'Negrita (Ctrl+B)'], ['i', '<i>C</i>', 'Cursiva (Ctrl+I)'], ['s', '<s>T</s>', 'Tachado'], ['m', '<mark>R</mark>', 'Resaltado'], ['nota', '[[ ]] Nota', 'Enlazar otra nota'], ['web', '🔗 Web', 'Enlace a una web (Ctrl+K)'], ['img', '🖼 Imagen', 'Insertar imagen'], ['diag', '◇ Diagrama', 'Insertar un diagrama o interfaz, o editar el de esta línea'], ['tabla', '▦ Tabla', 'Insertar tabla'],
     ['li', '• Lista', 'Lista'], ['num', '1. Lista', 'Lista numerada'], ['ta', '☑ Tarea', 'Lista de tareas'], ['cita', '❝ Cita', 'Cita'], ['cod', '&lt;/&gt;', 'Código'], ['hr', '―', 'Línea separadora'], ['tag', '#', 'Etiqueta'], ['undo', '↶', 'Deshacer'], ['redo', '↷', 'Rehacer']];
   const PAR = { b: '**', i: '*', s: '~~', m: '==' };
   function envuelve(t, x) { // pone o quita marcas alrededor de la selección, sin abarcar los espacios de los bordes
@@ -953,10 +960,90 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (!puestas.length) return; if ($('#txt') !== t) return setStatus('La imagen se copió en «adjuntos», pero la nota ya no estaba abierta para insertarla.', true);
     t.focus(); t.setSelectionRange(a, b); inserta(t, puestas.join('\n'));
   }
+  /* ---------- diagramas (draw.io, incluido en drawio/) ---------- */
+  // Un diagrama es un .drawio.svg: una imagen normal que lleva dentro, en el atributo `content`, el diagrama editable.
+  const nomDiag = r => base(r).replace(ES_DIAG, '');
+  const LIBS = { diagrama: 'general;flowchart;uml;basic;arrows2', interfaz: 'general;mockups;bootstrap;ios;android' };
+  function pideDiagrama(t, n) {
+    const a = t.selectionStart, b = t.selectionEnd, i0 = t.value.lastIndexOf('\n', a - 1) + 1, i1 = t.value.indexOf('\n', a);
+    const ya = n.links.find(l => l.ini >= i0 && (i1 < 0 || l.ini < i1) && ES_DIAG.test(l.destino)), ruta = ya && resuelveAdj(ya.destino, n); if (ruta) return editaDiagrama(ruta);
+    const d = dialogo(`<h2>Nuevo diagrama</h2><div class="field"><label for="d-n">Nombre</label><input id="d-n" autocomplete="off" value="${esc(nombre(n))}"></div><div class="menu" style="margin-top:12px"><button class="btn" value="diagrama">◇ Diagrama<br><small class="hint">Flujo, UML, esquemas, mapas…</small></button><button class="btn" value="interfaz">▣ Interfaz<br><small class="hint">Pantallas de web o móvil: botones, formularios, menús…</small></button></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button></div>`);
+    let tipo = 'diagrama'; d.querySelectorAll('.menu button').forEach(x => x.onclick = () => { tipo = x.value; }); d.querySelector('#d-n').select();
+    d.alEnviar(async () => {
+      const nom = base(sinMd(rutaValida(d.querySelector('#d-n').value.replace(/\//g, ' ').replace(ES_DIAG, '')))); let r, i = 1;
+      do r = `${ADJUNTOS}/${nom}${i > 1 ? ' ' + i : ''}.drawio.svg`; while (++i && (adjNombre.has(clave(base(r))) || await leeSiHay(r)));
+      return () => editaDiagrama(r, LIBS[tipo], () => { if ($('#txt') !== t) return setStatus(`El diagrama está en «${r}», pero la nota ya no estaba abierta para insertarlo.`, true); t.focus(); t.setSelectionRange(a, b); bloque(t, `![[${destinoAdj(r, n)}]]`); });
+    });
+  }
+  function xmlDe(t) { // texto del archivo → XML del diagrama
+    if (!/<svg[\s>]/i.test(t.slice(0, 2000))) return t;
+    const x = new DOMParser().parseFromString(t, 'image/svg+xml').documentElement.getAttribute('content'); if (!x) throw new Error('la imagen no lleva dentro un diagrama editable'); return x;
+  }
+  async function editaDiagrama(ruta, libs, alCrear) {
+    if ($('#dg')) return; let xml = '', mod = 0;
+    if (!alCrear) try { const f = await adjuntos.get(ruta).getFile(); xml = xmlDe(await f.text()); mod = f.lastModified; } catch (e) { return setStatus(`No se pudo abrir «${nomDiag(ruta)}»: ${e.message}`, true); }
+    const d = document.createElement('dialog'); d.id = 'dg'; d.setAttribute('aria-label', 'Editor de diagramas');
+    d.innerHTML = `<div class="barra"><div class="tit">${esc(nomDiag(ruta))}</div><button class="btn" id="dg-no">Cerrar</button><button class="btn primary" id="dg-si" disabled>Guardar</button></div><div class="error" id="dg-e" role="alert" style="margin:0;padding:0 12px" hidden></div><div class="zona"><iframe title="Editor draw.io" sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-forms"></iframe><div class="cargando">Abriendo el editor… La primera vez puede tardar.</div></div>`;
+    document.body.append(d); d.showModal();
+    const f = d.querySelector('iframe'), si = d.querySelector('#dg-si'), er = d.querySelector('#dg-e'), pon = m => f.contentWindow.postMessage(JSON.stringify(m), location.origin), falla = m => { er.hidden = false; er.textContent = m; };
+    let listo = false, sucio = false, ultimo = xml, guardado = null, espera = null, esperaXml = null;
+    const fin = () => { removeEventListener('message', oye); clearTimeout(reloj); d.remove(); };
+    const reloj = setTimeout(() => { if (!listo) d.querySelector('.cargando').textContent = 'El editor no responde. La primera vez hace falta conexión para descargarlo; después funciona sin ella.'; }, 45000);
+    function oye(e) {
+      if (e.source !== f.contentWindow || e.origin !== location.origin) return; let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+      if (m.event === 'configure') pon({ action: 'configure', config: { css: 'a[href="https://github.com/jgraph/drawio"]{display:none!important}' } });
+      else if (m.event === 'init') pon({ action: 'load', xml, autosave: 1, title: nomDiag(ruta) });
+      else if (m.event === 'load') { listo = true; pideXml().then(x => { if (guardado === null) guardado = x; }, () => { }); si.disabled = false; d.querySelector('.cargando').hidden = true; f.focus(); }
+      else if (m.event === 'autosave') { sucio = true; ultimo = m.xml; }
+      else if (m.event === 'save') { ultimo = m.xml; if (esperaXml) { const x = esperaXml; esperaXml = null; x(m.xml); } else guardaD(false); }
+      else if (m.event === 'export' && espera) { const x = espera; espera = null; m.data ? x.ok(m) : x.mal(new Error('el editor no ha devuelto la imagen')); }
+    }
+    addEventListener('message', oye);
+    // La acción «save» del editor cierra antes el texto que se esté escribiendo dentro de una forma; `export` no lo hace.
+    const pideXml = () => new Promise((ok, mal) => { esperaXml = ok; setTimeout(() => { if (esperaXml === ok) { esperaXml = null; mal(new Error('el editor no responde')); } }, 8000); pon({ action: 'invokeAction', actionName: 'save' }); });
+    const mira = async () => { if (listo && !sucio) try { sucio = guardado !== null && await pideXml() !== guardado; } catch (e) { sucio = true; } return sucio; };
+    const exporta = () => new Promise((ok, mal) => { espera = { ok, mal }; setTimeout(() => { if (espera) { espera = null; mal(new Error('el editor no responde')); } }, 20000); pon({ action: 'export', format: 'xmlsvg', theme: 'light', border: 4 }); });
+    let guardando = null;
+    function guardaD(cierra) { return guardando || (guardando = (async () => {
+      si.disabled = true; si.textContent = 'Guardando…'; er.hidden = true;
+      try {
+        const x0 = await pideXml(); sucio = false; const m = await exporta(); let datos;
+        if (/\.svg$/i.test(ruta)) {
+          datos = await blobDe(m.data).text(); if (!/^\s*(<\?xml|<!|<svg)/.test(datos) || !datos.includes('content=')) throw new Error('la imagen generada no es válida');
+        } else datos = x0;
+        const nueva = !mod;
+        await enCola(async () => {
+          if (!(await permiso(root, false))) throw new Error('el navegador ha retirado el permiso de escritura; recarga la app');
+          const ex = await leeSiHay(ruta); if (ex && ex.lastModified !== mod) { const v = ruta; ruta = ruta.replace(ES_DIAG, x => ` (conflicto ${marcaHora()})` + x); setStatus(`«${nomDiag(v)}» cambió fuera de la app mientras lo editabas. Tu versión está en «${ruta}».`, true); }
+          mod = (await escribe(ruta, datos)).lastModified; const [dir, x] = await dirDe(ruta); adjuntos.set(ruta, await dir.getFileHandle(x)); indexa();
+        });
+        guardado = x0; if (alCrear && nueva) { const x = alCrear; alCrear = null; creada = x; }
+        if (cierra && !sucio) sale(); else pon({ action: 'status', message: '', modified: false });
+        return true;
+      } catch (e) { sucio = true; falla('No se pudo guardar el diagrama: ' + e.message); return false; }
+      finally { guardando = null; si.disabled = false; si.textContent = 'Guardar'; }
+    })()); }
+    let creada = null, cierre = false; const sale = () => { cierre = true; d.close(); }, blobDe = u => { const i = u.indexOf(','), c = u.slice(i + 1); return new Blob([/;base64/i.test(u.slice(0, i)) ? Uint8Array.from(atob(c), x => x.charCodeAt(0)) : decodeURIComponent(c)]); };
+    si.onclick = () => guardaD(true);
+    const pregunta = async () => {
+      if (!await mira()) return sale();
+      const p = dialogo('<h2>Hay cambios sin guardar</h2><div class="fila"><button type="button" class="btn" data-no>Seguir</button><button type="button" class="btn danger" id="p-d">Descartar</button><button type="button" class="btn primary" id="p-g">Guardar</button></div>');
+      p.querySelector('#p-d').onclick = () => { p.close(); sale(); }; p.querySelector('#p-g').onclick = () => { p.close(); guardaD(true); };
+    };
+    d.querySelector('#dg-no').onclick = pregunta;
+    d.addEventListener('cancel', e => { if (e.target !== d) return; if (listo) { e.preventDefault(); pregunta(); } });
+    // Cierre forzado («atrás» de Android): si queda algo sin guardar, se reabre y se guarda antes de quitarlo.
+    d.addEventListener('close', async e => {
+      if (e.target !== d) return; if (!cierre && listo) { d.showModal(); if (guardando) await guardando; if (await mira()) guardaD(true); else sale(); return; }
+      fin(); if (creada) creada(); if (actual && modo !== 'editar') pintaNota(); pintaPanel();
+    });
+    const lib = libs || (/shape=mxgraph\.(mockup|bootstrap|ios|android)/.test(xml) ? LIBS.interfaz : LIBS.diagrama);
+    f.src = 'drawio/index.html?' + new URLSearchParams({ embed: 1, proto: 'json', configure: 1, offline: 1, pwa: 0, stealth: 1, plugins: 0, spin: 1, lang: 'es', noSaveBtn: 1, saveAndExit: 0, noExitBtn: 1, ui: esMovil() ? 'simple' : 'kennedy', dark: matchMedia('(prefers-color-scheme:dark)').matches ? 1 : 0, libs: lib });
+  }
   function formato(t, n, k) {
     if (PAR[k]) return envuelve(t, PAR[k]); if (['li', 'num', 'ta', 'cita'].includes(k)) return lineas(t, k);
     const a = t.selectionStart, s = t.value.slice(a, t.selectionEnd);
-    if (k === 'nota') inserta(t, s && !s.includes('\n') ? `[[${s}]]` : '[['); else if (k === 'web') pideWeb(t); else if (k === 'tabla') pideTabla(t);
+    if (k === 'nota') inserta(t, s && !s.includes('\n') ? `[[${s}]]` : '[['); else if (k === 'web') pideWeb(t); else if (k === 'tabla') pideTabla(t); else if (k === 'diag') pideDiagrama(t, n);
     else if (k === 'img') { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.onchange = () => ponImagen(t, n, [...i.files]); i.click(); }
     else if (k === 'cod') { if (s.includes('\n') || !s) bloque(t, '```\n' + s + '\n```', 4, s.length); else envuelve(t, '`'); }
     else if (k === 'hr') bloque(t, '---'); else if (k === 'tag') inserta(t, (a && !/\s/.test(t.value[a - 1]) ? ' ' : '') + '#');

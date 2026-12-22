@@ -6,7 +6,8 @@ Sin backend, sin build.
 ## Restricciones
 
 1. Se usa desde Chrome en Android sobre una carpeta local, y desde escritorio.
-2. Todo el HTML, CSS y JS va en `index.html`, sin dependencias externas. Debe funcionar sin conexión (`sw.js`).
+2. Todo el HTML, CSS y JS va en `index.html`. La única dependencia es `drawio/`, que se genera con
+   `actualiza-drawio.sh`: no editarla a mano. Debe funcionar sin conexión (`sw.js`).
 3. Las notas nunca se guardan en el repositorio. Son archivos `.md` normales y compatibles con Obsidian: no añadir
    metadatos propios a las notas. El único archivo propio es `repaso.json`.
    **Nada sale del dispositivo**: no relajar la `Content-Security-Policy` ni añadir peticiones a servidores.
@@ -23,6 +24,8 @@ Sin backend, sin build.
 - **Renombrar** — `renombra()` y `renombraCarpeta()` mueven en disco; `traslada()` apunta el destino de cada enlace,
   cambia las rutas y reescribe los que ya no llevan ahí.
 - **Editor** — `BOTONES` y `formato()`; se inserta con `inserta()` para que funcione deshacer.
+- **Diagramas** — `editaDiagrama()` abre `drawio/index.html` en un iframe y habla con él por `postMessage` (protocolo
+  JSON de embed). Sin `allow-popups` y con su propia CSP, para que nada salga. En `sw.js` tiene caché propia (`DRAWIO`).
 - **Repaso** — `repasa()`; fechas en `repaso.json`, fusionadas por `u` (último repaso).
 - **Mapas** — `grafoTodo()` calcula nodos y aristas (con memoria por `sello`); `creaGrafo()` es el lienzo con las
   fuerzas y los gestos, usado por el mapa local y el global.

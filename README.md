@@ -35,6 +35,10 @@ copia: haz tú copias de la carpeta.
 - **Etiquetas**: `#etiqueta` en el texto o `tags:` en la cabecera. Buscar `#etiqueta` lista sus notas.
 - **Botones de formato** al editar: encabezados, negrita, cursiva, listas, tareas, tablas, citas, código, enlaces y
   deshacer. Las imágenes que insertes o pegues se copian en `adjuntos/`.
+- **Diagramas e interfaces**: el botón **◇ Diagrama** abre draw.io dentro de la app. Se guardan en `adjuntos/` como
+  `.drawio.svg`: una imagen normal que se ve en cualquier editor de Markdown y que sigue siendo editable. Para cambiarla,
+  púlsala al leer la nota. El editor es una copia incluida en `drawio/`, así que los diagramas tampoco salen de tu
+  dispositivo; funciona sin conexión después de abrirlo una vez.
 - **Imágenes y adjuntos** de la carpeta: `![[foto.png]]`, `[[documento.pdf]]`.
 - **Mapa de la nota**: sus relaciones hasta distancia 1, 2 o 3, con la lista de notas que la enlazan debajo.
 - **Mapa global**: todas las notas. El tamaño de la bola es su número de relaciones y el color, su carpeta (pulsa la
@@ -45,3 +49,8 @@ copia: haz tú copias de la carpeta.
 
 Se guarda solo. Si una nota cambió fuera de la app mientras la editabas, se conserva lo del disco y tu versión queda
 al lado como «Nota (conflicto …).md».
+
+## Licencias
+
+`drawio/` es una copia reducida de [draw.io](https://github.com/jgraph/drawio) (Apache 2.0; ver `drawio/LEEME.txt`).
+Se actualiza con `actualiza-drawio.sh`.

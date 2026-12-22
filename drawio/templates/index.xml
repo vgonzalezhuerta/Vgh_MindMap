@@ -1,0 +1,103 @@
+<templates>
+<template url="basic/classes.xml" title="classDiagram" libs="general;uml" tags="classDiagram;Classes" svg="1"/>
+<template url="basic/flowchart.xml" title="flowchart" libs="general;flowchart" tags="flowchart;Flowchart" svg="1"/>
+<template url="basic/orgchart.xml" title="orgChart" libs="general;basic;arrows" tags="orgChart;Orgchart" svg="1"/>
+<template url="basic/swimlanes.xml" title="swimlaneDiagram" libs="general;flowchart;bpmn" tags="swimlaneDiagram;Swimlanes" svg="1"/>
+<template url="basic/erd.xml" title="entityRelationshipDiagram" libs="general;er" tags="entityRelationshipDiagram;Erd" svg="1"/>
+<template url="basic/sequence.xml" title="Sequence diagram" tags="Sequence;Diagram;Sequence" svg="1"/>
+<template url="basic/kanban.xml" title="Simple Kanban board" tags="Simple;Kanban;Board;Kanban" svg="1"/>
+<template url="basic/cross.xml" title="Cross-functional flowchart" tags="Cross-Functional;Flowchart;Cross" svg="1"/>
+<template url="basic/placeholder.xml" title="placeholders" tags="placeholder;Network;Subnet;;Folding;Collapse;Expand;" svg="1"/>
+<template url="basic/mindmap.xml" title="mindmaps" tags="mindmap;Folding;Collapse;Expand;Tree;Subtree" svg="1"/>
+<template url="business/accd.xml" name="Accd" libs="general" tags="Accd" svg="1"/>
+<template url="business/archimate.xml" name="ArchiMate" libs="general;archimate3" tags="Archimate" svg="1"/>
+<template url="business/bpmn.xml" name="BPMN" libs="general;bpmn" tags="Bpmn" svg="1"/>
+<template url="business/business_model_1.xml" name="Business model 1" libs="general;signs" tags="Business;model" svg="1"/>
+<template url="business/business_model_2.xml" name="Business model 2" libs="general" tags="Business;model" svg="1"/>
+<template url="business/business_model_canvas_1.xml" name="Business model canvas 1" libs="general;signs" tags="Business;model;canvas" svg="1"/>
+<template url="business/ishikawa_1.xml" name="Ishikawa 1" libs="general" tags="Ishikawa" svg="1"/>
+<template url="business/ishikawa_2.xml" name="Ishikawa 2" libs="general" tags="Ishikawa" svg="1"/>
+<template url="business/pert_1.xml" name="PERT 1" libs="general" tags="Pert" svg="1"/>
+<template url="business/pert_2.xml" name="PERT 2" libs="general" tags="Pert" svg="1"/>
+<template url="business/swimlane.xml" name="Swimlane" tags="Swimlane" svg="1"/>
+<template url="business/timeline_1.xml" name="Timeline 1" libs="general" tags="Timeline" svg="1"/>
+<template url="business/timeline_2.xml" name="Timeline 2" libs="general" tags="Timeline" svg="1"/>
+<template url="business/timeline_3.xml" name="Timeline 3" libs="general" tags="Timeline" svg="1"/>
+<template url="business/timeline_4.xml" name="Timeline 4" libs="general" tags="Timeline" svg="1"/>
+<template url="charts/bar_chart_1.xml" name="Bar chart 1" libs="general" tags="Bar;chart" svg="1"/>
+<template url="charts/coc.xml" name="Coc" libs="general" tags="Coc" svg="1"/>
+<template url="charts/org_chart_1.xml" name="Org chart 1" libs="general" tags="Org;chart" svg="1"/>
+<template url="charts/org_chart_2.xml" name="Org chart 2" libs="general" tags="Org;chart" svg="1"/>
+<template url="charts/work_breakdown_structure.xml" name="Work breakdown structure" libs="general" tags="Work;breakdown;structure" svg="1"/>
+<template url="charts/processbar.xml" name="Process bar" libs="general" tags="Process;bar;stack;steps" svg="1"/>
+<template url="engineering/cabinet.xml" name="Cabinet" libs="general;cabinets" tags="Cabinet" svg="1"/>
+<template url="engineering/electrical_1.xml" name="Electrical 1" libs="general;electrical" tags="Electrical" svg="1"/>
+<template url="engineering/electrical_2.xml" name="Electrical 2" libs="general;electrical" tags="Electrical" svg="1"/>
+<template url="flowcharts/cross_functional_flowchart_1.xml" name="Cross functional flowchart 1" libs="general;flowchart" tags="Cross;functional;flowchart" svg="1"/>
+<template url="flowcharts/cross_functional_flowchart_2.xml" name="Cross functional flowchart 2" libs="general;flowchart" tags="Cross;functional;flowchart" svg="1"/>
+<template url="flowcharts/data_flow_1.xml" name="Data flow 1" libs="general;uml" tags="Data;flow" svg="1"/>
+<template url="flowcharts/data_flow_2.xml" name="Data flow 2" libs="general;uml" tags="Data;flow" svg="1"/>
+<template url="flowcharts/data_flow_3.xml" name="Data flow 3" libs="general;uml" tags="Data;flow" svg="1"/>
+<template url="flowcharts/epc.xml" name="EPC" libs="general;flowchart" tags="Epc" svg="1"/>
+<template url="flowcharts/flowchart_1.xml" name="Flowchart 1" libs="general;flowchart" tags="Flowchart" svg="1"/>
+<template url="flowcharts/flowchart_2.xml" name="Flowchart 2" libs="general;flowchart" tags="Flowchart" svg="1"/>
+<template url="flowcharts/workflow_1.xml" name="Workflow 1" libs="general;flowchart" tags="Workflow" svg="1"/>
+<template url="maps/concept_map_1.xml" name="Concept map 1" libs="general" tags="Concept;map" svg="1"/>
+<template url="maps/concept_map_2.xml" name="Concept map 2" libs="general" tags="Concept;map" svg="1"/>
+<template url="maps/living_beings_mind_map.xml" name="Living beings mind map" libs="general" tags="Living;beings;mind;map" svg="1"/>
+<template url="maps/mind_map.xml" name="Mind map" libs="general" tags="Mind;map" svg="1"/>
+<template url="maps/site_map.xml" name="Site map" libs="general" tags="Site;map" svg="1"/>
+<template url="other/block.xml" name="Block" libs="general;" tags="Block" svg="1"/>
+<template url="other/cycle_1.xml" name="Cycle 1" libs="general;" tags="Cycle" svg="1"/>
+<template url="other/decision_tree.xml" name="Decision tree" libs="general;" tags="Decision;tree" svg="1"/>
+<template url="other/delivery_diagram.xml" name="Delivery diagram" libs="general;" clibs="Uhttps%3A%2F%2Fjgraph.github.io%2Fdrawio-libs%2Flibs%2F%2Fdelivery-icons.xml" tags="Delivery;diagram" svg="1"/>
+<template url="other/educational.xml" name="Educational" libs="general;" tags="Educational" svg="1"/>
+<template url="other/floor_plan.xml" name="Floor plan" libs="general;floorplan" tags="Floor;plan" svg="1"/>
+<template url="other/infographic_1.xml" name="Infographic 1" libs="general;mockups;signs" tags="Infographic" svg="1"/>
+<template url="other/infographic_2.xml" name="Infographic 2" libs="general;mockups;signs" tags="Infographic" svg="1"/>
+<template url="other/infographic_3.xml" name="Infographic 3" libs="general;mockups;signs" tags="Infographic" svg="1"/>
+<template url="other/infographic_4.xml" name="Infographic 4" libs="general;mockups;signs" tags="Infographic" svg="1"/>
+<template url="other/lan_plan.xml" name="LAN plan" libs="general;floorplan" tags="Lan;plan" svg="1"/>
+<template url="other/water_cycle.xml" name="LAN plan" libs="general;floorplan" tags="Lan;plan" svg="1"/>
+<template url="software/class_1.xml" name="Class 1" libs="general;uml" tags="Class" svg="1"/>
+<template url="software/class_2.xml" name="Class 2" libs="general;uml" tags="Class" svg="1"/>
+<template url="software/component.xml" name="Component" libs="general;uml" tags="Component" svg="1"/>
+<template url="software/database_1.xml" name="Database 1" libs="general;uml" tags="Database" svg="1"/>
+<template url="software/database_2.xml" name="Database 2" libs="general;uml" tags="Database" svg="1"/>
+<template url="software/database_3.xml" name="Database 3" libs="general;uml" tags="Database" svg="1"/>
+<template url="software/eip.xml" name="EIP" libs="general;eip" tags="Eip" svg="1"/>
+<template url="software/entity_relationship.xml" name="Entity relationship" libs="general;uml;er" tags="Entity;relationship" svg="1"/>
+<template url="software/git_flow_1.xml" name="Git flow 1" libs="general" tags="Git;flow" svg="1"/>
+<template url="software/git_flow_2.xml" name="Git flow 2" libs="general" tags="Git;flow" svg="1"/>
+<template url="software/git_flow_3.xml" name="Git flow 3" libs="general" tags="Git;flow" svg="1"/>
+<template url="tables/authority_matrix.xml" name="Authority matrix" libs="general" tags="Authority;matrix" svg="1"/>
+<template url="tables/gantt_1.xml" name="Gantt 1" libs="general" tags="Gantt" svg="1"/>
+<template url="tables/gantt_2.xml" name="Gantt 2" libs="general" tags="Gantt" svg="1"/>
+<template url="tables/gantt_3.xml" name="Gantt 3" libs="general" tags="Gantt" svg="1"/>
+<template url="uml/activity_diagram_1.xml" name="Activity diagram 1" libs="general;uml" tags="Activity;diagram" svg="1"/>
+<template url="uml/activity_diagram_2.xml" name="Activity diagram 2" libs="general;uml" tags="Activity;diagram" svg="1"/>
+<template url="uml/sequence_1.xml" name="Sequence 1" libs="general;uml" tags="Sequence" svg="1"/>
+<template url="uml/sequence_2.xml" name="Sequence 2" libs="general;uml" tags="Sequence" svg="1"/>
+<template url="uml/state_machine.xml" name="State machine" libs="general;uml" tags="State;machine" svg="1"/>
+<template url="uml/sysml.xml" name="SysML" libs="general;uml;sysml" tags="Sysml" svg="1"/>
+<template url="uml/uml_1.xml" name="UML 1" libs="general;uml" tags="Uml" svg="1"/>
+<template url="uml/uml_2.xml" name="UML 2" libs="general;uml" tags="Uml" svg="1"/>
+<template url="venn/spider_1.xml" name="Spider 1" libs="general" tags="Spider" svg="1"/>
+<template url="venn/spider_2.xml" name="Spider 2" libs="general" tags="Spider" svg="1"/>
+<template url="venn/venn_1.xml" name="Venn 1" libs="general" tags="Venn" svg="1"/>
+<template url="venn/venn_2.xml" name="Venn 2" libs="general" tags="Venn" svg="1"/>
+<template url="venn/venn_3.xml" name="Venn 3" libs="general" tags="Venn" svg="1"/>
+<template url="venn/venn_4.xml" name="Venn 4" libs="general" tags="Venn" svg="1"/>
+<template url="venn/venn_5.xml" name="Venn 5" libs="general" tags="Venn" svg="1"/>
+<template url="venn/venn_6.xml" name="Venn 6" libs="general" tags="Venn" svg="1"/>
+<template url="wireframes/blog_1.xml" name="Blog 1" libs="general;mockups" tags="Blog" svg="1"/>
+<template url="wireframes/bootstrap_1.xml" name="Bootstrap 1" libs="general;bootstrap" tags="Bootstrap" svg="1"/>
+<template url="wireframes/home_page_hero_video_1.xml" name="Home page hero video 1" libs="general;mockups" tags="Home;page;hero;video" svg="1"/>
+<template url="wireframes/home_page_1.xml" name="Home page 1" libs="general;mockups" tags="Home;page" svg="1"/>
+<template url="wireframes/home_page_2.xml" name="Home page 2" libs="general;mockups" tags="Home;page" svg="1"/>
+<template url="layout/blog_wireframe.xml" name="Blog wireframe" tags="Blog;wireframe" svg="1"/>
+<template url="layout/bootstrap.xml" name="Bootstrap" tags="Bootstrap" svg="1"/>
+<template url="layout/wireframe_1.xml" name="Wireframe 1" tags="Wireframe" svg="1"/>
+<template url="layout/wireframe_2.xml" name="Wireframe 2" tags="Wireframe" svg="1"/>
+<template url="software/data_flow_1.xml" name="Data flow 1" tags="Data;flow" svg="1"/>
+</templates>

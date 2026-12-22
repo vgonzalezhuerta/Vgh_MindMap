@@ -1,0 +1,5 @@
+draw.io 33.0.7 — https://github.com/jgraph/drawio
+Copyright JGraph Holdings Ltd y draw.io AG. Código bajo licencia Apache 2.0 (LICENSE); plantillas, CC BY 4.0
+(templates/LICENSE). Los iconos y formas no pueden usarse en productos de Atlassian ni de su marketplace.
+Copia reducida con actualiza-drawio.sh: faltan archivos y se han modificado index.html (Content-Security-Policy)
+y templates/index.xml (menos plantillas).
