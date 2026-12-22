@@ -47,6 +47,7 @@ copia: haz tú copias de la carpeta.
   más adelante. Las fechas se guardan en `repaso.json`, dentro de tu carpeta.
 - **Filtros del mapa global**: ocultar carpetas, pedir o quitar etiquetas, un mínimo de relaciones y mostrar o no los
   conceptos sin crear, las notas sueltas y las etiquetas.
+- **Nota de hoy** (Alt+H): abre o crea `Diario/AAAA-MM-DD.md`; la carpeta se cambia en ⚙.
 - **Etiquetas**: «+ Etiqueta» bajo el título, ⋯ en la lista o `#así` en el texto. Se guardan como en Obsidian (propiedad
   `tags`); con `/` se hacen subetiquetas.
 - **Mover**: arrastra notas, adjuntos o carpetas en la lista (en el móvil, mantén pulsado y arrastra) o usa ⋯.

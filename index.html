@@ -50,7 +50,7 @@ header h1{font-size:1.05rem;margin:0;white-space:nowrap;overflow:hidden;text-ove
 .seg button{border:0;background:none;padding:6px 11px;font-size:.86rem;font-weight:600;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--fg)}
 #q{flex:1;width:auto}
-#repasar{flex:1 0 100%}
+#lista .cab #q{flex:1 0 calc(100% - 130px);min-width:0}#hoy,#repasar{flex:1 0 calc(50% - 4px);padding-left:6px;padding-right:6px;white-space:nowrap}
 input[type=search],.field input{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
 .hint{color:var(--muted);font-size:.85rem}
 .hero{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:540px;margin:8vh auto;display:flex;flex-direction:column;gap:12px}
@@ -175,7 +175,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 <main id="inicio"></main>
 <div id="app" data-vista="lista" data-modo="leer" hidden>
   <section id="lista" aria-label="Notas">
-    <div class="cab"><input type="search" id="q" placeholder="Buscar texto o #etiqueta" aria-label="Buscar"><button class="btn primary ico" id="nueva" aria-label="Nueva nota" title="Nueva nota">+</button><button class="btn ico" id="nuevacar" aria-label="Nueva carpeta" title="Nueva carpeta">📁+</button><button class="btn" id="repasar">Repasar</button></div>
+    <div class="cab"><input type="search" id="q" placeholder="Buscar texto o #etiqueta" aria-label="Buscar"><button class="btn primary ico" id="nueva" aria-label="Nueva nota" title="Nueva nota">+</button><button class="btn ico" id="nuevacar" aria-label="Nueva carpeta" title="Nueva carpeta">📁+</button><button class="btn" id="hoy" title="Abrir o crear la nota de hoy (Alt+H)">Nota de hoy</button><button class="btn" id="repasar">Repasar</button></div>
     <nav id="arbol"></nav>
   </section>
   <section id="nota" aria-label="Nota"></section>
@@ -221,7 +221,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v6'; // la misma que en sw.js
+  const VERSION = 'mindmap-v7'; // la misma que en sw.js
   let dirs = new Set(); // carpetas que existen en el disco, también las vacías
   let actual = null, vista = 'lista', modo = 'leer', sello = 0;
   const PAPELERA = 'papelera', ADJUNTOS = 'adjuntos', REPASO = 'repaso.json';
@@ -624,7 +624,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       const m = new Map(l.map(([x]) => [de + '/' + x, a + '/' + x]));
       for (const [x, h, g] of l) { const n = notas.get(de + '/' + x); if (n) n.mod = g.lastModified; if (adjuntos.has(de + '/' + x)) adjuntos.set(de + '/' + x, h); }
       const otro = c => c === de || c.startsWith(de + '/') ? a + c.slice(de.length) : c;
-      dirs = new Set([...dirs].map(otro).concat(conPadres(a))); const fi = leeFiltros(); fi.fuera = fi.fuera.map(otro); guardaFiltros();
+      dirs = new Set([...dirs].map(otro).concat(conPadres(a))); const fi = leeFiltros(); fi.fuera = fi.fuera.map(otro); guardaFiltros(); if (carpetaDiario()) ls(claveDiario(), otro(carpetaDiario()));
       const k = traslada(m); if (!mayus) try { await borraCarpeta(de); } catch (e) { setStatus(`Carpeta copiada con el nombre nuevo, pero no se pudo borrar «${de}»: ${e.message}. Bórrala a mano.`, true); }
       return guardaTocadas(k);
     });
@@ -644,6 +644,20 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     return d;
   }
   const campoRuta = v => `<div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(v)}" list="d-c" autocomplete="off"><datalist id="d-c">${carpetas().map(c => `<option value="${esc(c)}/">`).join('')}</datalist><span class="hint">Para ponerla en una carpeta: Carpeta/Nombre</span></div>`;
+  /* ---------- nota del día ---------- */
+  const claveDiario = () => 'diario:' + (root ? root.name : ''), carpetaDiario = () => ls(claveDiario()) ?? 'Diario'; // '' = carpeta principal
+  let abriendoHoy = false;
+  async function notaDeHoy() {
+    if (abriendoHoy || !root || document.querySelector('dialog[open]')) return; abriendoHoy = true;
+    try {
+      const f = dia(), c = carpetaDiario(), ruta = (c ? c + '/' : '') + f + '.md', busca = () => porClave.get(clave(sinMd(ruta))) || (porNombre.get(clave(f)) || [])[0]; let n = busca();
+      if (!n && await enCola(() => leeSiHay(ruta))) { await relee(); n = busca(); } // la ha traído otro dispositivo y aún no se había leído
+      const nueva = !n; if (nueva) { const t = new Date(f + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); n = crea(ruta); cambia(n, `# ${t[0].toUpperCase() + t.slice(1)}\n\n`); conPadres(c).forEach(x => dirs.add(x)); }
+      $('#q').value = ''; ve({ vista: 'nota', ruta: n.ruta, modo: 'editar' }); const x = $('#txt'); if (x) { x.focus({ preventScroll: !nueva }); x.setSelectionRange(x.value.length, x.value.length); x.scrollTop = x.scrollHeight; }
+    } catch (e) { setStatus('No se pudo abrir la nota de hoy: ' + e.message, true); } finally { abriendoHoy = false; }
+  }
+  $('#hoy').onclick = notaDeHoy;
+  addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyH') { e.preventDefault(); notaDeHoy(); } });
   function pideNueva(v) {
     const c = actual && carpetaDe(actual.ruta); v = v ?? (c ? c + '/' : '');
     const d = dialogo(`<h2>Nueva nota</h2>${campoRuta(v)}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Crear</button></div>`);
@@ -793,8 +807,9 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     d.alEnviar(async () => { const era = n === actual; await borra(n); if (era) ve({ vista: 'lista', ruta: null }, true); else pinta(true); });
   }
   $('#ajustes').onclick = () => {
-    const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${notas.size} notas y ${g.aristas.filter(a => a.tipo !== 'tag').length} relaciones. Las notas borradas están en <code>papelera/</code>.</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar de carpeta</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
-    d.querySelector('#s-r').onclick = () => { d.close(); relee(true); }; d.querySelector('#s-c').onclick = () => { d.close(); pickRoot(); };
+    const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${notas.size} notas y ${g.aristas.filter(a => a.tipo !== 'tag').length} relaciones. Las notas borradas están en <code>papelera/</code>.</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<div class="field"><label for="s-d">Carpeta de las notas del día</label><input id="s-d" value="${esc(carpetaDiario())}" list="s-dc" autocomplete="off"><datalist id="s-dc">${carpetas().map(c => `<option value="${esc(c)}">`).join('')}</datalist><span class="hint">Vacío: en la carpeta principal. Se crea sola con la primera nota.</span></div><div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar de carpeta</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
+    d.querySelector('#s-d').onchange = e => { try { const v = e.target.value.trim().replace(/^\/+|\/+$/g, ''), c = v ? sinMd(rutaValida(v)) : ''; if (clave(c).split('/')[0] === PAPELERA) throw new Error('«papelera» está reservada para lo borrado.'); ls(claveDiario(), c); e.target.value = c; flash('Carpeta del diario guardada.'); } catch (er) { e.target.value = carpetaDiario(); setStatus(er.message, true); } };
+    d.alEnviar(() => { }); d.querySelector('#s-r').onclick = () => { d.close(); relee(true); }; d.querySelector('#s-c').onclick = () => { d.close(); pickRoot(); };
   };
 
   /* ---------- relaciones ---------- */
