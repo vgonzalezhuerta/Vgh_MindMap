@@ -1,0 +1,7 @@
+# Las notas viven en la carpeta que elige el usuario, nunca en el repositorio.
+*.md
+!/README.md
+!/CLAUDE.md
+papelera/
+.obsidian/
+.DS_Store

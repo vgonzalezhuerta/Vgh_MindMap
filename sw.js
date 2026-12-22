@@ -1,0 +1,31 @@
+// Sube VERSION en cada cambio de la app: es el número que enseña la insignia de la cabecera.
+const VERSION = 'mindmap-v1';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icono-fuente.svg', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+// En GitHub Pages todas las apps del usuario comparten origen: solo se borran las cachés propias.
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mindmap-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+// Red primero y caché si no hay conexión.
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith(
+    fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(VERSION).then(c => c.put(req, copy))); }
+      return res;
+    }).catch(async () => {
+      const c = await caches.open(VERSION);
+      return (await c.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' && (await c.match('index.html'))) || Response.error();
+    })
+  );
+});
+
+self.addEventListener('message', e => {
+  if (e.data === 'version' && e.ports[0]) e.ports[0].postMessage(VERSION);
+});

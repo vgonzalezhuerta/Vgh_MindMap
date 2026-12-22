@@ -1,0 +1,31 @@
+# MindMap — contexto del proyecto
+
+App de una sola página, al estilo de Obsidian: notas Markdown enlazadas con un mapa por nota y otro global.
+Sin backend, sin build.
+
+## Restricciones
+
+1. Se usa desde Chrome en Android sobre una carpeta de Google Drive, y desde escritorio.
+2. Todo el HTML, CSS y JS va en `index.html`, sin dependencias externas. Debe funcionar sin conexión (`sw.js`).
+3. Las notas nunca se guardan en el repositorio. Son archivos `.md` normales y compatibles con Obsidian: no añadir
+   metadatos propios ni archivos de índice.
+4. La carpeta se abre con File System Access API; el handle se recuerda en IndexedDB.
+5. Español en toda la interfaz, incluidos los errores.
+
+## Arquitectura de `index.html`
+
+- **Enlaces** — `enlaces()` y `etiquetas()` extraen del texto (ignorando código); `resuelve()` decide a qué nota lleva
+  un enlace; `destinoWiki()`/`destinoMd()` hacen lo contrario.
+- **Markdown** — `bloques()` y `linea()`. Todo el texto pasa por `esc()`; el HTML de las notas no se interpreta.
+- **Disco** — toda operación va por `enCola()`, en serie. No llamar a `enCola` desde dentro de la cola (se bloquea).
+  `escribeNota()` detecta cambios externos comparando con `n.base`.
+- **Renombrar** — `renombra()` apunta el destino de cada enlace, cambia la ruta y reescribe los que ya no llevan ahí.
+- **Mapas** — `grafoTodo()` calcula nodos y aristas (con memoria por `sello`); `creaGrafo()` es el lienzo con las
+  fuerzas y los gestos, usado por el mapa local y el global.
+- **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android.
+
+## Al terminar cualquier cambio
+
+1. Sube `VERSION` en `sw.js` (`mindmap-vN`; el prefijo importa: solo se borran las cachés propias).
+2. Prueba en el navegador; en las pruebas se puede sustituir `showDirectoryPicker` por una carpeta de
+   `navigator.storage.getDirectory()`.
