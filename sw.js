@@ -1,5 +1,5 @@
 // Sube VERSION en cada cambio de la app, aquí y en index.html (tienen que coincidir): si difieren, la app ofrece «Actualizar».
-const VERSION = 'mindmap-v9';
+const VERSION = 'mindmap-v10';
 // Caché aparte para el editor de diagramas: es grande y solo cambia cuando se actualiza draw.io.
 const DRAWIO = 'mindmap-drawio-33.0.7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icono-fuente.svg', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png'];

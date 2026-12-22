@@ -33,6 +33,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 header{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.ir{display:flex;gap:4px}.btn[data-ir]:disabled{opacity:.35;cursor:default}
 header h1{font-size:1.05rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sync{color:var(--muted);font-size:.8rem;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sync.err{color:var(--warn);font-weight:600}
@@ -154,7 +155,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   #pest{display:flex;border-top:1px solid var(--line);background:var(--panel)}
   #pest button{flex:1;border:0;background:none;padding:11px 4px;font-weight:600;color:var(--muted);border-top:3px solid transparent}
   #pest button[aria-selected=true]{color:var(--fg);border-color:var(--accent)}
-  #irglobal{display:none}
+  #irglobal,.enmapa,.ir [data-ir="1"]{display:none}
   #filtros{top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:72%;border-radius:12px 12px 0 0}
   .it{padding:9px}
   #fmt{flex-wrap:nowrap;padding:6px 10px}#fmt button,#fmt select{padding:8px 11px;flex:none}#arbol summary button{padding:7px 14px}
@@ -164,7 +165,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 </style>
 </head>
 <body>
-<header><h1 id="titulo">MindMap</h1><span id="sync"></span>
+<header><span class="ir" id="ir" hidden><button class="btn ico" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><button class="btn ico" data-ir="1" aria-label="Adelante" title="Adelante" disabled>→</button></span><h1 id="titulo">MindMap</h1><span id="sync"></span>
   <button class="btn primary ico" id="instalar" hidden>Instalar</button>
   <button class="btn ico" id="irglobal" hidden>Mapa global</button>
   <button class="btn ico" id="ajustes" aria-label="Ajustes" title="Ajustes" hidden>⚙</button><button class="ver" id="ver" hidden></button></header>
@@ -177,12 +178,12 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   </section>
   <section id="nota" aria-label="Nota"></section>
   <aside id="panel" aria-label="Relaciones">
-    <div class="cabg"><h3>Mapa de la nota</h3><label class="check">Distancia <select id="prof"><option>1</option><option>2</option><option>3</option></select></label></div>
+    <div class="cabg"><button class="btn ico enmapa" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><h3>Mapa de la nota</h3><label class="check">Distancia <select id="prof"><option>1</option><option>2</option><option>3</option></select></label></div>
     <div class="lienzo"><canvas id="cv-local" role="img" aria-label="Mapa de la nota y sus relaciones; las mismas relaciones están en las listas siguientes"></canvas></div>
     <div id="rels"></div>
   </aside>
   <section id="global" aria-label="Mapa global">
-    <div class="barra"><input type="search" id="gq" placeholder="Resaltar en el mapa" aria-label="Resaltar en el mapa" style="flex:1;min-width:140px;width:auto">
+    <div class="barra"><button class="btn ico enmapa" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><input type="search" id="gq" placeholder="Resaltar en el mapa" aria-label="Resaltar en el mapa" style="flex:1;min-width:140px;width:auto">
       <button class="btn ico" id="g-fil" aria-expanded="false" aria-controls="filtros">Filtros</button>
       <button class="btn ico" id="g-enc">Encuadrar</button></div>
     <div class="lienzo"><canvas id="cv-global" role="img" aria-label="Mapa global de notas; todas están también en la lista de notas"></canvas><div class="vacio" id="g-vacio" hidden></div><div id="ficha" hidden></div><div id="filtros" role="group" aria-label="Filtros del mapa" hidden></div></div>
@@ -218,7 +219,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v9'; // la misma que en sw.js
+  const VERSION = 'mindmap-v10'; // la misma que en sw.js
   let diags = new Map(); // diagrama → {mod, links: [{tipo:'md', destino, crudo}]}: enlaces de sus formas a archivos de la carpeta
   let dirs = new Set(); // carpetas que existen en el disco, también las vacías
   let actual = null, vista = 'lista', modo = 'leer', sello = 0;
@@ -478,15 +479,16 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   let ultimaLectura = 0;
   async function abre(h) {
-    root = h; notas = new Map(); adjuntos = new Map(); diags = new Map(); dirs = new Set(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
+    root = h; notas = new Map(); adjuntos = new Map(); diags = new Map(); dirs = new Set(); mudadas.clear(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
     gGlobal.olvida(); gLocal.olvida();
     setSync('Leyendo…'); setStatus('');
     try { await enCola(carga); } catch (e) { root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; }
     ultimaLectura = Date.now(); setSync(`${activas()} notas`);
-    $('#inicio').hidden = true; $('#app').hidden = $('#pest').hidden = $('#ajustes').hidden = $('#irglobal').hidden = false;
+    $('#inicio').hidden = true; $('#app').hidden = $('#ir').hidden = $('#pest').hidden = $('#ajustes').hidden = $('#irglobal').hidden = false;
     $('#titulo').textContent = document.title = root.name;
     const st = history.state && history.state.mm ? history.state : { vista: 'lista', ruta: ls('ultima') };
-    aplica(st); history.replaceState(estado(), '');
+    pos = st.v === root.name && st.pos || 0; tope = Math.max(pos, +(sesion() || 0)); if (!pos) tope = st.v === root.name ? tope : 0;
+    aplica(st); history.replaceState(estado(), ''); pintaIr();
   }
   async function relee(avisa) {
     if (!root) return;
@@ -584,6 +586,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     for (const r of a.values()) conPadres(carpetaDe(r)).forEach(c => dirs.add(c));
     const lleva = (l, x) => resuelve(l, x) || (esAdjunto(l) ? resuelveAdj(l.destino, x) : null), ruta = d => typeof d === 'string' ? d : d.ruta;
     const exacto = (l, x, r) => clave(une(carpetaDe(x.ruta), sinMd(l.destino), true)) === clave(sinMd(r));
+    for (const [v, r] of a) mudadas.set(v, r);
     const previo = [...notas.values()].map(x => [x, x.links.map(l => { const d = lleva(l, x); return d && { d, vieja: ruta(d), ex: l.tipo === 'md' && exacto(l, x, ruta(d)) }; })]);
     const previoD = [...diags].map(([r, d]) => [r, d.links.map(l => [l, apuntado(l, r)]).filter(x => x[1]).map(([l, d]) => [l, d, ruta(d)])]);
     for (const n of [...notas.values()]) if (a.has(n.ruta)) { notas.delete(n.ruta); n.ruta = a.get(n.ruta); }
@@ -1010,17 +1013,26 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   });
 
   /* ---------- navegación: cada paso es una entrada del historial, así «atrás» de Android funciona ---------- */
-  const estado = () => ({ mm: 1, vista, ruta: actual ? actual.ruta : null, modo });
+  // pos: lugar dentro del recorrido de esta carpeta; tope: el más avanzado al que se puede volver con «Adelante».
+  let pos = 0, tope = 0; const mudadas = new Map(); // ruta vieja → nueva, para que «Atrás» encuentre las notas movidas
+  const sesion = v => { try { if (v === undefined) return sessionStorage.getItem('mm.tope'); sessionStorage.setItem('mm.tope', v); } catch (e) { } return null; };
+  const rutaViva = x => { for (let i = 0; x && !notas.has(x) && mudadas.has(x) && i < 50; i++) x = mudadas.get(x); return notas.has(x) ? x : null; };
+  function pintaIr() { sesion(tope); document.querySelectorAll('[data-ir]').forEach(b => { b.disabled = +b.dataset.ir < 0 ? pos <= 0 : pos >= tope; }); }
+  document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => history.go(+b.dataset.ir));
+  const estado = () => ({ mm: 1, v: root && root.name, pos, vista, ruta: actual ? actual.ruta : null, modo });
   function aplica(s) {
-    actual = (s.ruta && notas.get(s.ruta)) || null; vista = s.vista; modo = s.modo || 'leer'; if (vista === 'nota' && !actual) vista = 'lista';
+    actual = notas.get(rutaViva(s.ruta)) || null; vista = s.vista; modo = s.modo || 'leer'; if (vista === 'nota' && !actual) vista = 'lista';
     if (actual) ls('ultima', actual.ruta); pinta();
   }
   function ve(s, sustituye) {
     const n = { mm: 1, vista: s.vista, ruta: s.ruta === undefined ? (actual ? actual.ruta : null) : s.ruta, modo: s.modo || (s.ruta === undefined ? modo : 'leer') };
     const igual = n.vista === vista && n.ruta === (actual ? actual.ruta : null) && n.modo === modo;
-    aplica(n); if (sustituye || igual) history.replaceState(estado(), ''); else history.pushState(estado(), '');
+    aplica(n); if (sustituye || igual) history.replaceState(estado(), ''); else { tope = ++pos; history.pushState(estado(), ''); } pintaIr();
   }
-  window.addEventListener('popstate', e => { if (root && e.state && e.state.mm) { document.querySelectorAll('dialog').forEach(d => d.close()); aplica(e.state); } });
+  window.addEventListener('popstate', e => { if (root && e.state && e.state.mm) { document.querySelectorAll('dialog').forEach(d => d.close());
+    const p = e.state.v === root.name && e.state.pos || 0, va = p < pos ? -1 : 1; pos = p;
+    if (e.state.ruta && !rutaViva(e.state.ruta) && (va < 0 ? pos > 0 : pos < tope)) return history.go(va); // esa nota ya no existe: se salta
+    aplica(e.state); pintaIr(); } });
   $('#pest').querySelectorAll('button').forEach(b => b.onclick = () => ve({ vista: b.dataset.v }));
   $('#irglobal').onclick = () => ve({ vista: vista === 'global' ? 'nota' : 'global' });
   $('#nueva').onclick = () => menu('Crear', [['📄 Nota', () => pideNueva(), 0, 'nota'], ['◇ Diagrama (draw.io)', () => pideDiagramaSuelto('diagrama'), 0, 'diag'], ['▣ Interfaz (draw.io)', () => pideDiagramaSuelto('interfaz'), 0, 'inter'], ['📁 Carpeta', () => pideCarpeta(), 0, 'dentro']]); $('#nuevacar').onclick = () => pideCarpeta();

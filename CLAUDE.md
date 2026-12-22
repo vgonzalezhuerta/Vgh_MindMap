@@ -35,7 +35,8 @@ Sin backend, sin build.
 - **Filtros del mapa** — `leeFiltros()`, `filtrado()` y `pintaFiltros()`; se recuerdan por carpeta abierta.
 - **Mover** — `mueve()` sirve para notas, adjuntos y carpetas; el arrastre va con eventos de puntero, no con el de HTML5.
 - **Archivo** — `archiva()` archiva o recupera según `esArch()`; la ruta original es la de dentro de `archived/`.
-- **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android.
+- **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android y los botones ← →
+  (`pos`, `tope`, `pintaIr()`); `mudadas` sigue a las notas renombradas.
 
 ## Al terminar cualquier cambio
 

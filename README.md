@@ -46,6 +46,7 @@ copia: haz tú copias de la carpeta.
 - **Mapa de la nota**: sus relaciones hasta distancia 1, 2 o 3, con la lista de notas que la enlazan debajo.
 - **Mapa global**: todas las notas. El tamaño de la bola es su número de relaciones y el color, su carpeta (pulsa la
   leyenda para resaltar una). En el móvil, un toque resalta los vecinos y el segundo abre.
+- **← y →** recorren las notas y mapas por los que has pasado (también Alt+← y Alt+→).
 - **Archivar** notas, adjuntos o carpetas (⋯, el botón de la nota o arrastrando): pasan a `archived/` con la misma
   estructura de carpetas y no salen en el mapa. «Recuperar» los devuelve a su sitio. Los enlaces se mantienen.
 - **Filtros del mapa global**: ocultar carpetas, pedir o quitar etiquetas, un mínimo de relaciones y mostrar o no los
