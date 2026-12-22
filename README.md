@@ -39,15 +39,16 @@ copia: haz tú copias de la carpeta.
   `.drawio.svg`: una imagen normal que se ve en cualquier editor de Markdown y que sigue siendo editable. Para cambiarla,
   púlsala al leer la nota. Con ⋯, sobre la imagen o en la lista, se renombra, se mueve o se borra. El editor es una copia incluida en `drawio/`, así que los diagramas tampoco salen de tu
   dispositivo; funciona sin conexión después de abrirlo una vez.
+- **Enlaces dentro de un diagrama**: selecciona una forma, pulsa **🔗 Enlazar** y elige una nota, un archivo o una
+  dirección web. Al leer, esa forma se abre con un toque; cuentan en el mapa y se corrigen al renombrar o mover.
+- **+** crea notas, diagramas, interfaces y carpetas.
 - **Imágenes y adjuntos** de la carpeta: `![[foto.png]]`, `[[documento.pdf]]`.
 - **Mapa de la nota**: sus relaciones hasta distancia 1, 2 o 3, con la lista de notas que la enlazan debajo.
 - **Mapa global**: todas las notas. El tamaño de la bola es su número de relaciones y el color, su carpeta (pulsa la
   leyenda para resaltar una). En el móvil, un toque resalta los vecinos y el segundo abre.
-- **Repasar**: enseña el título de una nota, intentas recordarla y la destapas. Según cómo te haya ido, vuelve mañana o
-  más adelante. Las fechas se guardan en `repaso.json`, dentro de tu carpeta.
 - **Filtros del mapa global**: ocultar carpetas, pedir o quitar etiquetas, un mínimo de relaciones y mostrar o no los
   conceptos sin crear, las notas sueltas y las etiquetas.
-- **Nota de hoy** (Alt+H): abre o crea `Diario/AAAA-MM-DD.md`; la carpeta se cambia en ⚙.
+- **Nota de hoy** (Alt+H): abre o crea `Notas diarias/AAAA-MM-DD.md`; la carpeta se cambia en ⚙.
 - **Etiquetas**: «+ Etiqueta» bajo el título, ⋯ en la lista o `#así` en el texto. Se guardan como en Obsidian (propiedad
   `tags`); con `/` se hacen subetiquetas.
 - **Mover**: arrastra notas, adjuntos o carpetas en la lista (en el móvil, mantén pulsado y arrastra) o usa ⋯.

@@ -50,7 +50,7 @@ header h1{font-size:1.05rem;margin:0;white-space:nowrap;overflow:hidden;text-ove
 .seg button{border:0;background:none;padding:6px 11px;font-size:.86rem;font-weight:600;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--fg)}
 #q{flex:1;width:auto}
-#lista .cab #q{flex:1 0 calc(100% - 130px);min-width:0}#hoy,#repasar{flex:1 0 calc(50% - 4px);padding-left:6px;padding-right:6px;white-space:nowrap}
+#lista .cab #q{flex:1 0 calc(100% - 130px);min-width:0}#hoy{flex:1 0 100%}
 input[type=search],.field input{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
 .hint{color:var(--muted);font-size:.85rem}
 .hero{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:540px;margin:8vh auto;display:flex;flex-direction:column;gap:12px}
@@ -78,10 +78,6 @@ input[type=search],.field input{width:100%;min-width:0;padding:8px 10px;border:1
 #arbol summary{display:flex;align-items:center}#arbol summary::before{content:"▸";width:14px;flex:none}#arbol details[open]>summary::before{content:"▾"}#arbol summary::-webkit-details-marker{display:none}
 #arbol summary span{flex:1}#arbol summary button{border:0;background:none;color:var(--muted);padding:2px 9px;border-radius:6px;font-weight:700}#arbol summary button:hover{background:var(--bg)}
 .menu{display:flex;flex-direction:column;gap:6px}.menu .btn{text-align:left;white-space:normal;padding:10px 12px}
-dialog.ancho{width:min(720px,calc(100vw - 24px))}
-.tarjeta{border:1px solid var(--line);border-radius:10px;height:min(50vh,460px);display:flex;flex-direction:column;overflow:hidden}
-.tarjeta .tapa{margin:auto;text-align:center;padding:20px;font-size:1.4rem;font-weight:700;overflow-wrap:anywhere}.tarjeta .tapa small{display:block;font-size:.85rem;font-weight:400;color:var(--muted);margin-top:8px}
-.tarjeta .leer a,.tarjeta .leer button{pointer-events:none}
 .barra .tit{flex:1;min-width:120px;font-weight:600;overflow-wrap:anywhere;line-height:1.25}
 .barra .tit small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
 #fmt{display:flex;flex-wrap:wrap;gap:4px;padding:6px 14px;border-bottom:1px solid var(--line);overflow-x:auto}
@@ -100,8 +96,9 @@ dialog.ancho{width:min(720px,calc(100vw - 24px))}
 .leer .tabla{overflow-x:auto}.leer table{border-collapse:collapse}
 .leer td,.leer th{border:1px solid var(--line);padding:5px 10px;text-align:left}
 .leer img{max-width:100%;border-radius:6px}
-.leer img[data-diag]{background:#fff;max-height:80vh;padding:8px;cursor:pointer}.leer img[data-diag]:hover{outline:2px solid var(--accent)}
-.diag{position:relative;display:inline-block;max-width:100%}.diag>button{position:absolute;top:6px;right:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 10px;font-weight:700}.tarjeta .diag>button{display:none}
+.zona-d{position:absolute;padding:0;border:0;background:none;border-radius:4px;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent);cursor:pointer}.zona-d:hover,.zona-d:focus-visible{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:0 0 0 2px var(--accent)}
+.diag>img{display:block}.leer img[data-diag]{background:#fff;max-height:80vh;padding:8px;cursor:pointer}.leer img[data-diag]:hover{outline:2px solid var(--accent)}
+.diag{position:relative;display:inline-block;max-width:100%}.diag>[data-dgm]{position:absolute;z-index:1;top:6px;right:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 10px;font-weight:700}
 .fd{display:flex;align-items:center}.fd .it{flex:1;min-width:0}.fd>button:last-child{border:0;background:none;color:var(--muted);padding:6px 10px;border-radius:6px;font-weight:700}.fd>button:last-child:hover{background:var(--bg)}
 #arbol{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #arbol.arrastra *{cursor:grabbing!important}#arbol.destino{box-shadow:inset 0 0 0 2px var(--accent)}#arbol details.destino{background:var(--accent-soft);border-radius:8px;box-shadow:inset 0 0 0 2px var(--accent)}
@@ -175,7 +172,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 <main id="inicio"></main>
 <div id="app" data-vista="lista" data-modo="leer" hidden>
   <section id="lista" aria-label="Notas">
-    <div class="cab"><input type="search" id="q" placeholder="Buscar texto o #etiqueta" aria-label="Buscar"><button class="btn primary ico" id="nueva" aria-label="Nueva nota" title="Nueva nota">+</button><button class="btn ico" id="nuevacar" aria-label="Nueva carpeta" title="Nueva carpeta">📁+</button><button class="btn" id="hoy" title="Abrir o crear la nota de hoy (Alt+H)">Nota de hoy</button><button class="btn" id="repasar">Repasar</button></div>
+    <div class="cab"><input type="search" id="q" placeholder="Buscar texto o #etiqueta" aria-label="Buscar"><button class="btn primary ico" id="nueva" aria-label="Crear" title="Crear nota, diagrama o carpeta">+</button><button class="btn ico" id="nuevacar" aria-label="Nueva carpeta" title="Nueva carpeta">📁+</button><button class="btn" id="hoy" title="Abrir o crear la nota de hoy (Alt+H)">Nota de hoy</button></div>
     <nav id="arbol"></nav>
   </section>
   <section id="nota" aria-label="Nota"></section>
@@ -221,11 +218,11 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v7'; // la misma que en sw.js
+  const VERSION = 'mindmap-v8'; // la misma que en sw.js
+  let diags = new Map(); // diagrama → {mod, links: [{tipo:'md', destino, crudo}]}: enlaces de sus formas a archivos de la carpeta
   let dirs = new Set(); // carpetas que existen en el disco, también las vacías
   let actual = null, vista = 'lista', modo = 'leer', sello = 0;
-  const PAPELERA = 'papelera', ADJUNTOS = 'adjuntos', REPASO = 'repaso.json';
-  let repaso = {}; // ruta → {u: día del último repaso, p: día del próximo, d: intervalo en días}
+  const PAPELERA = 'papelera', ADJUNTOS = 'adjuntos';
   const nombre = n => sinMd(base(n.ruta));
 
   /* ---------- Markdown: enlaces y etiquetas ---------- */
@@ -293,6 +290,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 
   /* ---------- resolución de enlaces ---------- */
   function indexa() {
+    for (const r of diags.keys()) if (!adjuntos.has(r)) diags.delete(r);
     porClave = new Map(); porNombre = new Map(); adjNombre = new Map();
     for (const n of notas.values()) { const k = clave(sinMd(n.ruta)); porClave.set(k, n); const b = base(k); if (!porNombre.has(b)) porNombre.set(b, []); porNombre.get(b).push(n); }
     for (const l of porNombre.values()) l.sort((a, b) => a.ruta.length - b.ruta.length || orden(a.ruta, b.ruta));
@@ -444,7 +442,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     async function dir(d, pre) {
       const subs = [];
       for await (const [n, h] of d.entries()) {
-        if (n.startsWith('.') || (!pre && (clave(n) === PAPELERA || n === REPASO))) continue;
+        if (n.startsWith('.') || (!pre && (clave(n) === PAPELERA || n === 'repaso.json'))) continue;
         if (h.kind === 'directory') { cs.add(pre + n); subs.push(dir(h, pre + n + '/')); } else if (/\.md$/i.test(n)) md.push([pre + n, h]); else if (EXT_ADJ.test(n)) adj.set(pre + n, h);
       }
       await Promise.all(subs);
@@ -474,13 +472,13 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     for (const n of antes) if (!vistas.has(n.ruta) && !n.sucio && n.mod) { notas.delete(n.ruta); n.borrada = true; cambios++; if (n === actual) actual = null; }
     if (adj.size !== adjuntos.size || [...adj.keys()].some(k => !adjuntos.has(k))) cambios++;
     if (cs.size !== dirs.size || [...cs].some(c => !dirs.has(c))) cambios++; dirs = cs;
-    adjuntos = adj; indexa(); await leeRepaso();
+    adjuntos = adj; cambios += await leeDiagramas(); indexa();
     if (fallos.length) setStatus(`No se pudieron leer ${fallos.length} notas: ${fallos.slice(0, 3).join(', ')}${fallos.length > 3 ? '…' : ''}`, true);
     return cambios;
   }
   let ultimaLectura = 0;
   async function abre(h) {
-    root = h; notas = new Map(); adjuntos = new Map(); repaso = {}; dirs = new Set(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
+    root = h; notas = new Map(); adjuntos = new Map(); diags = new Map(); dirs = new Set(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
     gGlobal.olvida(); gLocal.olvida();
     setSync('Leyendo…'); setStatus('');
     try { await enCola(carga); } catch (e) { root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; }
@@ -551,6 +549,32 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (porClave.has(clave(sinMd(ruta)))) throw new Error('Ya hay una nota con ese nombre.');
     const n = { ruta, txt: '', base: '', mod: 0, crlf: false, sucio: true }; analiza(n); notas.set(ruta, n); indexa(); guarda(n); return n;
   }
+  // Los enlaces de las formas van en el atributo link del XML y en el href de la imagen, como ruta relativa codificada
+  // (../F%C3%ADsica/Nota.md): sin comillas, & ni espacios, así que se leen y se cambian igual en cualquier nivel de escapado.
+  const reEnlDiag = () => /((?:xlink:href|[\s;]href|[\s;]link)=)("|&quot;|&amp;quot;)([^"&<>\s]+)\2/g;
+  const enlDiag = c => /^[#/]/.test(c) || /^[a-z][\w+.-]*:/i.test(c) ? null : parteMd(c);
+  function enlacesDiag(t) { const r = new Map(); for (const m of t.matchAll(reEnlDiag())) { const p = enlDiag(m[3]); if (p && p.ruta) r.set(m[3], { tipo: 'md', destino: p.ruta, crudo: m[3] }); } return [...r.values()]; }
+  const destinoDiag = (r, desde, viejo) => destinoMd({ ruta: r }, { ruta: desde }, viejo || '').replace(/['!*]/g, c => '%' + c.charCodeAt(0).toString(16));
+  const apuntado = (l, ruta) => resuelve(l, { ruta }) || resuelveAdj(l.destino, { ruta });
+  async function leeDiagramas() {
+    let k = 0; const l = [...adjuntos].filter(([r]) => ES_DIAG.test(r));
+    await Promise.all(Array.from({ length: 6 }, async () => { let x; while ((x = l.pop())) try { const f = await x[1].getFile(), v = diags.get(x[0]); if (v && v.mod === f.lastModified) continue; const links = enlacesDiag(await f.text()); diags.set(x[0], { mod: f.lastModified, links }); if (links.length || (v && v.links.length)) k++; } catch (e) { } })); return k;
+  }
+  // draw.io suele comprimir el XML; para cambiar un enlace hay que abrirlo, y se queda sin comprimir.
+  async function abreXml(x) {
+    const d = new DOMParser().parseFromString(x, 'text/xml'); let hay = false;
+    for (const p of d.querySelectorAll('mxfile > diagram')) if (!p.children.length && p.textContent.trim()) {
+      const b = Uint8Array.from(atob(p.textContent.trim()), c => c.charCodeAt(0)), t = decodeURIComponent(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+      p.textContent = ''; p.append(d.importNode(new DOMParser().parseFromString(t, 'text/xml').documentElement, true)); hay = true;
+    }
+    return hay ? new XMLSerializer().serializeToString(d) : x;
+  }
+  async function cambiaEnlacesDiag(ruta, m) { // m: enlace viejo → nuevo
+    let t = await (await lee(ruta)).text(); const pon = x => x.replace(reEnlDiag(), (e, a, q, c) => m.has(c) ? a + q + m.get(c) + q : e);
+    if (/<svg[\s>]/i.test(t.slice(0, 2000))) { const d = new DOMParser().parseFromString(t, 'image/svg+xml'), x = d.documentElement.getAttribute('content'), y = x && await abreXml(x); if (y !== x) { d.documentElement.setAttribute('content', y); t = new XMLSerializer().serializeToString(d); } } else t = await abreXml(t);
+    t = pon(t); const f = await escribe(ruta, t); diags.set(ruta, { mod: f.lastModified, links: enlacesDiag(t) }); sello++;
+  }
+  let diagPend = []; // [diagrama, Map viejo → nuevo]: lo prepara traslada() y lo escribe guardaTocadas()
   // Cambia rutas en memoria (`a`: ruta vieja → nueva) y reescribe los enlaces que dejarían de llevar al mismo sitio.
   // Es síncrono a propósito: así no se cuela una pulsación del editor entre medias. Devuelve las notas tocadas.
   function traslada(a) {
@@ -558,10 +582,10 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const lleva = (l, x) => resuelve(l, x) || (esAdjunto(l) ? resuelveAdj(l.destino, x) : null), ruta = d => typeof d === 'string' ? d : d.ruta;
     const exacto = (l, x, r) => clave(une(carpetaDe(x.ruta), sinMd(l.destino), true)) === clave(sinMd(r));
     const previo = [...notas.values()].map(x => [x, x.links.map(l => { const d = lleva(l, x); return d && { d, vieja: ruta(d), ex: l.tipo === 'md' && exacto(l, x, ruta(d)) }; })]);
+    const previoD = [...diags].map(([r, d]) => [r, d.links.map(l => [l, apuntado(l, r)]).filter(x => x[1]).map(([l, d]) => [l, d, ruta(d)])]);
     for (const n of [...notas.values()]) if (a.has(n.ruta)) { notas.delete(n.ruta); n.ruta = a.get(n.ruta); }
-    notas = new Map(previo.map(([x]) => [x.ruta, x]));
+    diags = new Map([...diags].map(([r, d]) => [a.get(r) || r, d])); notas = new Map(previo.map(([x]) => [x.ruta, x]));
     adjuntos = new Map([...adjuntos].map(([r, h]) => [a.get(r) || r, h])); for (const r of a.keys()) urls.delete(r);
-    for (const [v, r] of a) if (repaso[v]) { repaso[r] = repaso[v]; delete repaso[v]; }
     indexa(); const tocadas = [];
     for (const [x, dest] of previo) {
       let s = x.txt, hay = false;
@@ -573,12 +597,17 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       }
       if (hay && s !== x.txt) { x.txt = s; x.sucio = true; analiza(x); tocadas.push(x); if (x === actual) ponTexto(); }
     }
+    for (const [v, ls0] of previoD) {
+      const r = a.get(v) || v, m = new Map(); for (const [l, d, vieja] of ls0) { if (!a.has(vieja) && r === v) continue; const c = destinoDiag(typeof d === 'string' ? a.get(d) || d : d.ruta, r, l.crudo); if (c !== l.crudo) m.set(l.crudo, c); }
+      if (m.size) diagPend.push([r, m]);
+    }
     return tocadas;
   }
   async function guardaTocadas(l) {
     const mal = []; for (const x of l) try { await escribeNota(x); } catch (e) { mal.push(nombre(x)); }
+    const dp = diagPend; diagPend = []; for (const [r, m] of dp) try { await cambiaEnlacesDiag(r, m); } catch (e) { mal.push(nomDiag(r)); }
     if (mal.length) { setSync('Sin guardar', true); setStatus('Renombrado, pero no se pudieron actualizar los enlaces en: ' + mal.join(', '), true); }
-    await guardaRepaso(); return l.length;
+    return l.length;
   }
   function renombra(n, ruta) {
     return enCola(async () => {
@@ -645,7 +674,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   const campoRuta = v => `<div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(v)}" list="d-c" autocomplete="off"><datalist id="d-c">${carpetas().map(c => `<option value="${esc(c)}/">`).join('')}</datalist><span class="hint">Para ponerla en una carpeta: Carpeta/Nombre</span></div>`;
   /* ---------- nota del día ---------- */
-  const claveDiario = () => 'diario:' + (root ? root.name : ''), carpetaDiario = () => ls(claveDiario()) ?? 'Diario'; // '' = carpeta principal
+  const claveDiario = () => 'diario:' + (root ? root.name : ''), carpetaDiario = () => ls(claveDiario()) ?? 'Notas diarias'; // '' = carpeta principal
   let abriendoHoy = false;
   async function notaDeHoy() {
     if (abriendoHoy || !root || document.querySelector('dialog[open]')) return; abriendoHoy = true;
@@ -673,7 +702,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     d.querySelectorAll('.menu button').forEach((b, i) => b.onclick = () => { d.close(); ops[i][1](); });
   }
   function menuCarpeta(c) {
-    menu(c, [['Nueva nota aquí', () => pideNueva(c + '/'), 0, 'nota'], ['Nueva carpeta dentro', () => pideCarpeta(c + '/'), 0, 'dentro'], ['Renombrar', () => pideRenombrarCarpeta(c), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'c', r: c }), 0, 'mov'], ['Repasar esta carpeta', () => repasa(c), 0, 'rep'],
+    menu(c, [['Nueva nota aquí', () => pideNueva(c + '/'), 0, 'nota'], ['Nuevo diagrama aquí', () => pideDiagramaSuelto('diagrama', c + '/'), 0, 'diag'], ['Nueva carpeta dentro', () => pideCarpeta(c + '/'), 0, 'dentro'], ['Renombrar', () => pideRenombrarCarpeta(c), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'c', r: c }), 0, 'mov'],
 ['Borrar carpeta', () => pideBorrarCarpeta(c), 1, 'bor']]);
   }
   function borraCarpetaEntera(c) {
@@ -682,7 +711,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       const pap = `${PAPELERA}/${base(c)} (${marcaHora()})`, l = await copiaCarpeta(c, pap); await borraCarpeta(c); if (!l.length) await borraCarpeta(pap).catch(() => { });
       for (const n of [...notas.values()]) if (dentro(n.ruta)) { n.borrada = true; n.sucio = false; notas.delete(n.ruta); if (n === actual) actual = null; }
       for (const r of [...adjuntos.keys()]) if (dentro(r)) { adjuntos.delete(r); const u = urls.get(r); if (u) URL.revokeObjectURL(u.url); urls.delete(r); }
-      dirs = new Set([...dirs].filter(x => x !== c && !dentro(x))); const f = leeFiltros(); f.fuera = f.fuera.filter(x => x !== c && !dentro(x)); guardaFiltros(); indexa(); await guardaRepaso();
+      dirs = new Set([...dirs].filter(x => x !== c && !dentro(x))); const f = leeFiltros(); f.fuera = f.fuera.filter(x => x !== c && !dentro(x)); guardaFiltros(); indexa();
     });
   }
   function pideBorrarCarpeta(c) {
@@ -767,40 +796,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     d.alEnviar(async () => { const a = d.querySelector('#d-r').value.trim().replace(/\/+$/, ''); await renombraCarpeta(c, sinMd(rutaValida(a))); if (actual) ls('ultima', actual.ruta); history.replaceState(estado(), ''); pinta(true); if ($('#status').hidden) flash('Carpeta renombrada.'); });
   }
 
-  /* ---------- repaso ---------- */
-  // Cada nota vuelve más tarde cuanto mejor se recuerda. Las fechas van en repaso.json, dentro de la carpeta de notas.
-  const dia = (mas = 0) => { const d = new Date(); d.setDate(d.getDate() + mas); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-  async function discoRepaso() { const f = await leeSiHay(REPASO); if (!f) return {}; try { const j = JSON.parse(await f.text()); return j && typeof j.notas === 'object' && j.notas || {}; } catch (e) { return {}; } }
-  const mezcla = o => { for (const [r, x] of Object.entries(o)) if (x && typeof x === 'object' && (!Object.hasOwn(repaso, r) || String(x.u) > String(repaso[r].u))) repaso[r] = x; };
-  async function leeRepaso() { mezcla(await discoRepaso()); }
-  async function guardaRepaso() { // dentro de la cola
-    if (!Object.keys(repaso).length) return; mezcla(await discoRepaso());
-    for (const r of Object.keys(repaso)) if (!notas.has(r)) delete repaso[r];
-    await escribe(REPASO, JSON.stringify({ version: 1, notas: repaso }, null, 1));
-  }
-  const pendientes = c => [...notas.values()].filter(n => n.txt.trim() && (!c || n.ruta.startsWith(c + '/')) && !(Object.hasOwn(repaso, n.ruta) && repaso[n.ruta].p > dia()))
-    .sort((a, b) => ((repaso[a.ruta] || {}).p || '9').localeCompare((repaso[b.ruta] || {}).p || '9') || orden(a.ruta, b.ruta));
-  function repasa(c) {
-    let l = pendientes(c).slice(0, 20), hechas = 0, total = l.length;
-    const d = dialogo('<div id="rp"></div>'); d.classList.add('ancho'); const v = d.querySelector('#rp'); d.addEventListener('close', () => { if (root) pintaLista(); });
-    function tapa() {
-      l = l.filter(n => !n.borrada); const n = l[0];
-      if (!n) { const q = pendientes(c).length; v.innerHTML = `<h2>${total ? 'Repaso terminado' : 'Nada que repasar hoy'}</h2><p>${total ? `Has repasado ${hechas} ${hechas === 1 ? 'nota' : 'notas'}.${q ? ` Quedan ${q} para otra ronda.` : ''}` : 'Vuelve otro día: cada nota reaparece cuando le toca.'}</p><div class="fila">${q && total ? '<button type="button" class="btn" id="rp-mas">Otra ronda</button>' : ''}<button type="button" class="btn primary" id="rp-no">Cerrar</button></div>`; v.querySelector('#rp-no').onclick = () => d.close(); const m = v.querySelector('#rp-mas'); if (m) m.onclick = () => { d.close(); repasa(c); }; return; }
-      v.innerHTML = `<h2>Repaso · ${l.length === 1 ? 'queda 1' : 'quedan ' + l.length}</h2><div class="tarjeta"><div class="tapa">${esc(nombre(n))}<small>${esc(carpetaDe(n.ruta))}</small><small>¿Qué recuerdas de este concepto?</small></div></div><div class="fila"><button type="button" class="btn" id="rp-no">Salir</button><button type="button" class="btn primary" id="rp-ver">Mostrar nota</button></div>`;
-      v.querySelector('#rp-no').onclick = () => d.close(); const b = v.querySelector('#rp-ver'); b.focus(); b.onclick = () => cara(n);
-    }
-    function cara(n) {
-      const i = (repaso[n.ruta] || {}).d || 0, op = { mal: 1, regular: Math.max(2, i), bien: i ? Math.min(365, Math.ceil(i * 2.5)) : 3 }, en = x => x === 1 ? 'mañana' : `en ${x} días`;
-      v.innerHTML = `<h2>${esc(nombre(n))}</h2><div class="tarjeta"><article class="leer" tabindex="0">${html(n)}</article></div><div class="fila"><button type="button" class="btn" id="rp-ed" style="margin-right:auto">Abrir nota</button><button type="button" class="btn" data-k="mal">No lo recordaba</button><button type="button" class="btn" data-k="regular">A medias · ${en(op.regular)}</button><button type="button" class="btn primary" data-k="bien">Bien · ${en(op.bien)}</button></div>`;
-      ponImagenes(v); v.querySelector('#rp-ed').onclick = () => { d.close(); ve({ vista: 'nota', ruta: n.ruta }); };
-      v.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-        const k = b.dataset.k; repaso[n.ruta] = { u: new Date().toISOString(), p: dia(op[k]), d: op[k] }; l.shift(); if (k === 'mal') l.push(n); else hechas++;
-        enCola(guardaRepaso).catch(e => setStatus('No se pudo guardar el repaso: ' + e.message, true)); tapa();
-      });
-    }
-    tapa();
-  }
-  $('#repasar').onclick = () => repasa();
+  const dia = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   function pideBorrar(n) {
     const k = entrantes(n).length;
     const d = dialogo(`<h2>¿Borrar «${esc(nombre(n))}»?</h2><p>Se moverá a la carpeta <code>papelera</code>.${k ? ` La enlazan ${k} ${k === 1 ? 'nota' : 'notas'}; esos enlaces quedarán como «sin crear».` : ''}</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
@@ -820,11 +816,12 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const nodos = new Map(), aristas = new Map();
     for (const n of notas.values()) nodos.set('n:' + n.ruta, { id: 'n:' + n.ruta, nombre: nombre(n), tipo: 'nota', nota: n, color: colorDe(n) });
     const une2 = (a, b, tipo) => { if (a === b) return; const k = a < b ? a + '\n' + b : b + '\n' + a; if (!aristas.has(k)) aristas.set(k, { a, b, tipo }); };
+    for (const [r, d] of diags) for (const l of d.links) { const x = resuelve(l, { ruta: r }), id = 'd:' + r; if (!x) continue; if (!nodos.has(id)) nodos.set(id, { id, nombre: nomDiag(r), tipo: 'diag', ruta: r }); une2(id, 'n:' + x.ruta, 'diag'); }
     for (const n of notas.values()) {
       const yo = 'n:' + n.ruta;
       for (const l of n.links) {
         const d = resuelve(l, n); if (d) { une2(yo, 'n:' + d.ruta, 'nota'); continue; }
-        if (esAdjunto(l)) continue;
+        if (esAdjunto(l)) { const id = 'd:' + resuelveAdj(l.destino, n); if (nodos.has(id)) une2(yo, id, 'diag'); continue; }
         const r = rutaFantasma(l, n), id = 'f:' + clave(r); if (!r) continue; if (!nodos.has(id)) nodos.set(id, { id, nombre: base(r), tipo: 'fant', crear: r }); une2(yo, id, 'fant');
       }
       for (const t of n.tags) { const id = 't:' + clave(t); if (!nodos.has(id)) nodos.set(id, { id, nombre: '#' + t, tipo: 'tag', tag: t }); une2(yo, id, 'tag'); }
@@ -912,9 +909,9 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       for (const n of N) {
         const x = X(n.p), y = Y(n.p), r = Math.max(3, n.r * esc2); if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
         cx.globalAlpha = on(n) ? 1 : .2; cx.beginPath();
-        if (n.tipo === 'tag') { cx.moveTo(x, y - r); cx.lineTo(x + r, y); cx.lineTo(x, y + r); cx.lineTo(x - r, y); cx.closePath(); } else cx.arc(x, y, r, 0, 7);
+        if (n.tipo === 'tag') { cx.moveTo(x, y - r); cx.lineTo(x + r, y); cx.lineTo(x, y + r); cx.lineTo(x - r, y); cx.closePath(); } else if (n.tipo === 'diag') cx.rect(x - r * .85, y - r * .85, r * 1.7, r * 1.7); else cx.arc(x, y, r, 0, 7);
         if (n.tipo === 'fant') { cx.fillStyle = col['--panel']; cx.fill(); cx.setLineDash([3, 2.5]); cx.lineWidth = 1.5; cx.strokeStyle = col['--muted']; cx.stroke(); cx.setLineDash([]); }
-        else { cx.fillStyle = n.tipo === 'tag' ? col['--muted'] : col[n.color]; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = col['--panel']; cx.stroke(); }
+        else { cx.fillStyle = n.tipo === 'tag' || n.tipo === 'diag' ? col['--muted'] : col[n.color]; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = col['--panel']; cx.stroke(); }
         if (n.id === centro || n.id === foco) { cx.beginPath(); cx.arc(x, y, r + 3, 0, 7); cx.lineWidth = 2; cx.strokeStyle = col['--fg']; cx.stroke(); }
       }
       // Rótulos por importancia; el que pisaría a otro no se pinta.
@@ -960,14 +957,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     cv.addEventListener('pointerleave', () => { if (sobre) { sobre = null; pide(); } });
     return { pon, encuadra: () => { auto = true; encuadra(); pide(); }, filtra: f => { filtro = f; pide(); }, suelta: () => { fijo = null; op.elige && op.elige(null); pide(); }, olvida: () => { pos.clear(); N = []; A = []; pon.firma = null; fijo = null; }, nodos: () => N.map(n => ({ id: n.id, nombre: n.nombre, x: n.p.x * t.k + t.x, y: n.p.y * t.k + t.y })) };
   }
-  function abreNodo(n) { if (n.tipo === 'nota') ve({ vista: 'nota', ruta: n.nota.ruta }); else if (n.tipo === 'fant') pideNueva(n.crear); else buscaTag(n.tag); }
+  function abreNodo(n) { if (n.tipo === 'nota') ve({ vista: 'nota', ruta: n.nota.ruta }); else if (n.tipo === 'fant') pideNueva(n.crear); else if (n.tipo === 'diag') editaDiagrama(n.ruta); else buscaTag(n.tag); }
   function buscaTag(t) { $('#q').value = '#' + t; if (esMovil()) ve({ vista: 'lista' }); pintaLista(); }
   const gLocal = creaGrafo($('#cv-local'), { abre: abreNodo });
   const gGlobal = creaGrafo($('#cv-global'), {
     abre: abreNodo,
     elige: n => {
       const f = $('#ficha'); f.hidden = !n; if (!n) return; const k = n.g;
-      f.innerHTML = `<b>${esc(n.nombre)}<small>${k} ${k === 1 ? 'relación' : 'relaciones'}${n.tipo === 'fant' ? ' · sin crear' : ''}</small></b><button class="btn primary">${n.tipo === 'fant' ? 'Crear' : n.tipo === 'tag' ? 'Ver notas' : 'Abrir'}</button>`; f.lastChild.onclick = () => abreNodo(n);
+      f.innerHTML = `<b>${esc(n.nombre)}<small>${k} ${k === 1 ? 'relación' : 'relaciones'}${n.tipo === 'fant' ? ' · sin crear' : n.tipo === 'diag' ? ' · diagrama' : ''}</small></b><button class="btn primary">${n.tipo === 'fant' ? 'Crear' : n.tipo === 'tag' ? 'Ver notas' : 'Abrir'}</button>`; f.lastChild.onclick = () => abreNodo(n);
     }
   });
 
@@ -985,7 +982,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   window.addEventListener('popstate', e => { if (root && e.state && e.state.mm) { document.querySelectorAll('dialog').forEach(d => d.close()); aplica(e.state); } });
   $('#pest').querySelectorAll('button').forEach(b => b.onclick = () => ve({ vista: b.dataset.v }));
   $('#irglobal').onclick = () => ve({ vista: vista === 'global' ? 'nota' : 'global' });
-  $('#nueva').onclick = () => pideNueva(); $('#nuevacar').onclick = () => pideCarpeta();
+  $('#nueva').onclick = () => menu('Crear', [['📄 Nota', () => pideNueva(), 0, 'nota'], ['◇ Diagrama (draw.io)', () => pideDiagramaSuelto('diagrama'), 0, 'diag'], ['▣ Interfaz (draw.io)', () => pideDiagramaSuelto('interfaz'), 0, 'inter'], ['📁 Carpeta', () => pideCarpeta(), 0, 'dentro']]); $('#nuevacar').onclick = () => pideCarpeta();
   $('#q').oninput = () => pintaLista();
 
   /* ---------- pintar ---------- */
@@ -1021,7 +1018,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       ar.innerHTML = dibuja(raiz);
       ar.querySelectorAll('details').forEach(d => { let era = d.open; d.ontoggle = () => { if (d.open === era) return; era = d.open; const s = lsJson('carpetas', {}); s[d.dataset.c] = d.open; ls('carpetas', JSON.stringify(s)); }; });
     }
-    ar.scrollTop = y; const p = pendientes().length; $('#repasar').textContent = p ? 'Repasar · ' + p : 'Repasar';
+    ar.scrollTop = y;
   }
   document.addEventListener('click', e => {
     const mc = e.target.closest('[data-menu]'); if (mc) { e.preventDefault(); return menuCarpeta(mc.dataset.menu); }
@@ -1052,8 +1049,31 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const tipoDe = r => { const x = r.slice(r.lastIndexOf('.') + 1).toLowerCase(); return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', bmp: 'image/bmp', pdf: 'application/pdf', mp3: 'audio/mpeg', mp4: 'video/mp4', webm: 'video/webm', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', txt: 'text/plain', csv: 'text/plain', json: 'application/json' }[x] || ''; };
   // La fecha del archivo va con la dirección: si la imagen o el diagrama cambian, se vuelve a leer.
   async function urlAdj(r) { const f = await adjuntos.get(r).getFile(), u = urls.get(r); if (u && u.mod === f.lastModified) return u.url; if (u) URL.revokeObjectURL(u.url); const url = URL.createObjectURL(f.type ? f : new Blob([f], { type: tipoDe(r) })); urls.set(r, { url, mod: f.lastModified }); return url; }
-  function ponImagenes(l) { l.querySelectorAll('img[data-adj]').forEach(async i => { try { i.src = await urlAdj(i.dataset.adj); } catch (e) { i.replaceWith(`[no se pudo leer ${i.dataset.adj}]`); } }); }
+  function ponImagenes(l) { l.querySelectorAll('img[data-adj]').forEach(async i => { try { i.src = await urlAdj(i.dataset.adj); if ('diag' in i.dataset) zonasDiag(i).catch(() => { }); } catch (e) { i.replaceWith(`[no se pudo leer ${i.dataset.adj}]`); } }); }
+  // La imagen no deja pulsar lo de dentro. Se copia solo la geometría del SVG (nada de estilos, textos ricos ni direcciones),
+  // se mide dónde cae cada forma con enlace y se pone encima un botón.
+  const GEO = new Set(['svg', 'g', 'a', 'switch', 'rect', 'path', 'ellipse', 'circle', 'line', 'polygon', 'polyline', 'image', 'text']), GEOA = ['x', 'y', 'width', 'height', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2', 'points', 'transform', 'viewBox', 'font-size', 'text-anchor', 'stroke-width'];
+  async function zonasDiag(img) {
+    const r = img.dataset.adj; if (!/\.svg$/i.test(r)) return; const t = await (await adjuntos.get(r).getFile()).text(); if (!t.includes('xlink:href=')) return;
+    const raiz = new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, NS = 'http://www.w3.org/2000/svg', z = [];
+    const copia = (n, dentro) => {
+      const k = n.localName; if (!GEO.has(k)) return null; const e = document.createElementNS(NS, k === 'a' || k === 'switch' ? 'g' : k); for (const a of GEOA) if (n.hasAttribute(a)) e.setAttribute(a, n.getAttribute(a));
+      const h = k === 'a' && !dentro && n.parentNode.localName !== 'switch' && (n.getAttribute('xlink:href') || n.getAttribute('href')); if (h && z.length < 400) z.push([h, e]);
+      if (k === 'text') e.textContent = n.textContent; else for (const c of n.children) { const x = copia(c, dentro || h); if (x) e.append(x); } return e;
+    };
+    const s = copia(raiz); if (!s || !z.length) return; const c = document.createElement('div'); c.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;z-index:-1'; const b = document.createElement('div'); b.style.cssText = 'position:absolute;left:0;top:0'; b.append(s); c.append(b); document.body.append(c);
+    const R = s.getBoundingClientRect(), m = z.map(([h, e]) => [h, e.getBoundingClientRect()]); c.remove(); if (!img.isConnected || !R.width || !R.height) return;
+    img.parentNode.querySelectorAll('.zona-d').forEach(x => x.remove());
+    for (const [h, q] of m) {
+      const web = /^https?:\/\//i.test(h), p = !web && enlDiag(h); if (!web && (!p || !p.ruta)) continue; const l = p && { tipo: 'md', destino: p.ruta }, d = p && apuntado(l, r), e = document.createElement(web ? 'a' : 'button'); e.className = 'zona-d';
+      if (web) { e.href = h; e.target = '_blank'; e.rel = 'noopener noreferrer'; } else e.onclick = ev => { ev.stopPropagation(); const d = apuntado(l, r); if (!d) return /\.md$/i.test(p.ruta) ? pideNueva(rutaFantasma(l, { ruta: r })) : setStatus(`No encuentro «${p.ruta}».`, true); if (typeof d === 'string') abreAdj(d); else ve({ vista: 'nota', ruta: d.ruta }); };
+      e.title = web ? 'Abrir ' + h : d ? `Abrir «${typeof d === 'string' ? nomAdj(d) : nombre(d)}»` : `«${sinMd(p.ruta)}» no existe`; e.setAttribute('aria-label', e.title);
+      const f = (v, t) => `calc(8px + (100% - 16px) * ${Math.max(0, Math.min(1, v / t)).toFixed(5)})`, g = (v, t) => `max(14px, calc((100% - 16px) * ${Math.min(1, v / t).toFixed(5)}))`; e.style.left = f(q.left - R.left, R.width); e.style.top = f(q.top - R.top, R.height); e.style.width = g(q.width, R.width); e.style.height = g(q.height, R.height);
+      img.parentNode.append(e);
+    }
+  }
   async function clicLectura(e) {
+    if (e.target.closest('.zona-d')) return;
     const g = e.target.closest('[data-diag]'); if (g) return editaDiagrama(g.dataset.adj);
     const a = e.target.closest('a'); if (!a || a.getAttribute('href') !== '#') return; e.preventDefault();
     if (a.dataset.abre) return abreAdj(a.dataset.abre);
@@ -1129,6 +1149,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       return () => editaDiagrama(r, LIBS[tipo], () => { if ($('#txt') !== t) return setStatus(`El diagrama está en «${r}», pero la nota ya no estaba abierta para insertarlo.`, true); t.focus(); t.setSelectionRange(a, b); bloque(t, `![[${destinoAdj(r, n)}]]`); });
     });
   }
+  function pideDiagramaSuelto(tipo, v) {
+    const c = actual && carpetaDe(actual.ruta); v = v ?? (c ? c + '/' : ''); const d = dialogo(`<h2>${tipo === 'interfaz' ? 'Nueva interfaz' : 'Nuevo diagrama'}</h2>${campoRuta(v)}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Crear</button></div>`);
+    const i = d.querySelector('#d-r'); i.focus(); i.setSelectionRange(v.length, v.length);
+    d.alEnviar(async () => {
+      const r = sinMd(rutaValida(i.value.trim().replace(ES_DIAG, ''))) + '.drawio.svg'; if ([...adjuntos.keys()].some(x => clave(x) === clave(r)) || await leeSiHay(r)) throw new Error('Ya hay un diagrama con ese nombre.');
+      return () => editaDiagrama(r, LIBS[tipo], () => { pinta(true); if (!hayError()) flash(`Diagrama guardado en «${r}».`); });
+    });
+  }
   const extAdj = r => (ES_DIAG.exec(r) || /\.[^./]+$/.exec(r) || [''])[0], nomAdj = r => ES_DIAG.test(r) ? nomDiag(r) : base(r);
   const ES_IMG = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i, icoAdj = r => ES_DIAG.test(r) ? '◇' : ES_IMG.test(r) ? '🖼' : '📎';
   const lleva = (l, x, r) => esAdjunto(l) && !resuelve(l, x) && resuelveAdj(l.destino, x) === r;
@@ -1186,17 +1214,35 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if ($('#dg')) return; let xml = '', mod = 0;
     if (!alCrear) try { const f = await adjuntos.get(ruta).getFile(); xml = xmlDe(await f.text()); mod = f.lastModified; } catch (e) { return setStatus(`No se pudo abrir «${nomDiag(ruta)}»: ${e.message}`, true); }
     const d = document.createElement('dialog'); d.id = 'dg'; d.setAttribute('aria-label', 'Editor de diagramas');
-    d.innerHTML = `<div class="barra"><div class="tit">${esc(nomDiag(ruta))}</div><button class="btn" id="dg-no">Cerrar</button><button class="btn primary" id="dg-si" disabled>Guardar</button></div><div class="error" id="dg-e" role="alert" style="margin:0;padding:0 12px" hidden></div><div class="zona"><iframe title="Editor draw.io" sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-forms"></iframe><div class="cargando">Abriendo el editor… La primera vez puede tardar.</div></div>`;
+    d.innerHTML = `<div class="barra"><div class="tit">${esc(nomDiag(ruta))}</div><button class="btn" id="dg-en" title="Enlazar la forma seleccionada con una nota o archivo" disabled>🔗 Enlazar</button><button class="btn" id="dg-no">Cerrar</button><button class="btn primary" id="dg-si" disabled>Guardar</button></div><div class="error" id="dg-e" role="alert" style="margin:0;padding:0 12px" hidden></div><div class="zona"><iframe title="Editor draw.io" sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-forms"></iframe><div class="cargando">Abriendo el editor… La primera vez puede tardar.</div></div>`;
     document.body.append(d); d.showModal();
     const f = d.querySelector('iframe'), si = d.querySelector('#dg-si'), er = d.querySelector('#dg-e'), pon = m => f.contentWindow.postMessage(JSON.stringify(m), location.origin), falla = m => { er.hidden = false; er.textContent = m; };
     let listo = false, sucio = false, ultimo = xml, guardado = null, espera = null, esperaXml = null;
     const fin = () => { removeEventListener('message', oye); clearTimeout(reloj); d.remove(); };
     const reloj = setTimeout(() => { if (!listo) d.querySelector('.cargando').textContent = 'El editor no responde. La primera vez hace falta conexión para descargarlo; después funciona sin ella.'; }, 45000);
+    let ui = null; // el editor de dentro: solo se usa para poner el enlace en la forma elegida
+    function engancha(w) {
+      try {
+        const P = w.EditorUi.prototype, o = P.installMessageHandler; P.installMessageHandler = function () { ui = this; return o.apply(this, arguments); };
+        const G = w.Graph.prototype, u = G.getAbsoluteUrl; G.getAbsoluteUrl = function (x) { return x && enlDiag(x) ? x : u.apply(this, arguments); }; // que no les anteponga la dirección de la app
+      } catch (e) { ui = null; }
+    }
+    function pideEnlace() {
+      const g = ui && ui.editor.graph; if (!g) return falla('El editor no permite enlazar en esta versión. Usa «Editar enlace» de draw.io.'); g.stopEditing(false);
+      const cs = g.getSelectionCells().filter(c => g.model.isVertex(c) || g.model.isEdge(c)); if (!cs.length) return falla('Selecciona antes una forma o una flecha del diagrama.'); er.hidden = true;
+      const ya = g.getLinkForCell(cs[0]) || '', py = ya && enlDiag(ya), dy = py && apuntado({ tipo: 'md', destino: py.ruta }, ruta), pone = v => { g.model.beginUpdate(); try { for (const c of cs) g.setLinkForCell(c, v); } finally { g.model.endUpdate(); } sucio = true; q.close(); f.focus(); };
+      const q = dialogo(`<h2>Enlazar ${cs.length > 1 ? cs.length + ' formas' : 'forma'}</h2>${ya ? `<p>Ahora lleva a <b>${esc(dy ? typeof dy === 'string' ? nomAdj(dy) : nombre(dy) : ya)}</b>.</p>` : ''}<div class="field"><label for="d-b">Buscar nota o archivo, o pegar una dirección web</label><input id="d-b" autocomplete="off"></div><div id="d-l" style="max-height:42vh;overflow:auto;margin-top:8px"></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button>${ya ? '<button type="button" class="btn danger" id="d-qe">Quitar enlace</button>' : ''}</div>`);
+      const i = q.querySelector('#d-b'), l = q.querySelector('#d-l'), todo = [...[...notas.values()].map(n => ({ r: n.ruta, t: nombre(n) })), ...[...adjuntos.keys()].filter(r => r !== ruta).map(r => ({ r, t: nomAdj(r), i: icoAdj(r) + ' ' }))].sort((a, b) => !!a.i - !!b.i || orden(a.t, b.t));
+      const lista = () => { const v = i.value.trim(), k = norm(v); l.innerHTML = /^https?:\/\/\S+$/i.test(v) ? `<button type="button" class="it" data-web>🔗 ${esc(v)}<small>dirección web</small></button>` : todo.filter(x => norm(x.r).includes(k)).sort((a, b) => norm(b.t).startsWith(k) - norm(a.t).startsWith(k)).slice(0, 60).map(x => `<button type="button" class="it" data-l="${esc(x.r)}">${x.i || ''}${esc(x.t)}<small>${esc(carpetaDe(x.r))}</small></button>`).join('') || '<p class="hint">Nada con ese nombre.</p>'; };
+      lista(); i.focus(); i.oninput = lista; l.onclick = e => { const b = e.target.closest('button'); if (b) pone('web' in b.dataset ? i.value.trim() : destinoDiag(b.dataset.l, ruta)); };
+      q.alEnviar(() => { const b = l.querySelector('button'); if (!b) throw new Error('Elige algo de la lista.'); b.click(); }); if (ya) q.querySelector('#d-qe').onclick = () => pone(null);
+    }
+    d.querySelector('#dg-en').onclick = pideEnlace;
     function oye(e) {
       if (e.source !== f.contentWindow || e.origin !== location.origin) return; let m; try { m = JSON.parse(e.data); } catch (_) { return; }
-      if (m.event === 'configure') pon({ action: 'configure', config: { css: 'a[href="https://github.com/jgraph/drawio"]{display:none!important}' } });
+      if (m.event === 'configure') { engancha(f.contentWindow); pon({ action: 'configure', config: { css: 'a[href="https://github.com/jgraph/drawio"]{display:none!important}' } }); }
       else if (m.event === 'init') pon({ action: 'load', xml, autosave: 1, title: nomDiag(ruta) });
-      else if (m.event === 'load') { listo = true; pideXml().then(x => { if (guardado === null) guardado = x; }, () => { }); si.disabled = false; d.querySelector('.cargando').hidden = true; f.focus(); }
+      else if (m.event === 'load') { listo = true; pideXml().then(x => { if (guardado === null) guardado = x; }, () => { }); si.disabled = d.querySelector('#dg-en').disabled = false; d.querySelector('.cargando').hidden = true; f.focus(); }
       else if (m.event === 'autosave') { sucio = true; ultimo = m.xml; }
       else if (m.event === 'save') { ultimo = m.xml; if (esperaXml) { const x = esperaXml; esperaXml = null; x(m.xml); } else guardaD(false); }
       else if (m.event === 'export' && espera) { const x = espera; espera = null; m.data ? x.ok(m) : x.mal(new Error('el editor no ha devuelto la imagen')); }
@@ -1218,7 +1264,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
         await enCola(async () => {
           if (!(await permiso(root, false))) throw new Error('el navegador ha retirado el permiso de escritura; recarga la app');
           const ex = await leeSiHay(ruta); if (ex && ex.lastModified !== mod) { const v = ruta; ruta = ruta.replace(ES_DIAG, x => ` (conflicto ${marcaHora()})` + x); setStatus(`«${nomDiag(v)}» cambió fuera de la app mientras lo editabas. Tu versión está en «${ruta}».`, true); }
-          mod = (await escribe(ruta, datos)).lastModified; const [dir, x] = await dirDe(ruta); adjuntos.set(ruta, await dir.getFileHandle(x)); indexa();
+          mod = (await escribe(ruta, datos)).lastModified; const [dir, x] = await dirDe(ruta); adjuntos.set(ruta, await dir.getFileHandle(x)); conPadres(carpetaDe(ruta)).forEach(c => dirs.add(c)); diags.set(ruta, { mod, links: enlacesDiag(datos) }); indexa();
         });
         guardado = x0; if (alCrear && nueva) { const x = alCrear; alCrear = null; creada = x; }
         if (cierra && !sucio) sale(); else pon({ action: 'status', message: '', modified: false });
@@ -1276,6 +1322,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const k = norm(m[1].trim()), p = x => { const y = norm(x); return y.startsWith(k) ? 0 : y.includes(k) ? 1 : 2; }, g = grafoTodo();
     sug = [...notas.values()].filter(x => x !== n).map(x => ({ txt: nombre(x), sub: carpetaDe(x.ruta), poner: destinoWiki(x, n) }))
       .concat([...g.nodos.values()].filter(x => x.tipo === 'fant' && norm(x.crear) !== k).map(x => ({ txt: x.nombre, sub: 'sin crear', poner: x.crear })))
+      .concat([...adjuntos.keys()].map(r => ({ txt: nomAdj(r), sub: ES_DIAG.test(r) ? 'diagrama' : 'archivo', poner: destinoAdj(r, n) })))
       .filter(x => p(x.txt) < 2).sort((a, b) => p(a.txt) - p(b.txt) || orden(a.txt, b.txt)).slice(0, 8);
     abreSug(t);
   }
@@ -1316,13 +1363,13 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const g = grafoTodo(), yo = 'n:' + n.ruta, ad = new Map(); for (const e of g.aristas) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { if (!ad.has(a)) ad.set(a, []); ad.get(a).push(b); }
     const ids = new Set([yo]); let borde = [yo]; for (let i = +$('#prof').value; i > 0; i--) { const s = []; for (const a of borde) for (const b of ad.get(a) || []) if (!ids.has(b)) { ids.add(b); s.push(b); } borde = s; }
     gLocal.pon([...ids].map(i => g.nodos.get(i)), g.aristas.filter(e => ids.has(e.a) && ids.has(e.b)), yo);
-    const ent = entrantes(n), sal = new Map(); for (const l of n.links) { const d = resuelve(l, n); if (d === n || (!d && esAdjunto(l))) continue; const r = d ? d.ruta : rutaFantasma(l, n); if (r) sal.set(clave(r), d ? item(d) : `<button class="it" data-crear="${esc(r)}">${esc(base(r))}<small>sin crear</small></button>`); }
+    const entD = [...diags].filter(([r, d]) => d.links.some(l => resuelve(l, { ruta: r }) === n)).map(x => x[0]).sort(orden), ent = entrantes(n), sal = new Map(); for (const l of n.links) { const d = resuelve(l, n); if (d === n || (!d && esAdjunto(l))) continue; const r = d ? d.ruta : rutaFantasma(l, n); if (r) sal.set(clave(r), d ? item(d) : `<button class="it" data-crear="${esc(r)}">${esc(base(r))}<small>sin crear</small></button>`); }
     const linea1 = (x, l) => { const t = x.txt, a = t.lastIndexOf('\n', l.ini) + 1, f = t.indexOf('\n', l.ini), s = t.slice(a, f < 0 ? t.length : f).trim(), i = Math.max(0, l.ini - a - 60); return (i ? '…' : '') + s.slice(i, i + 150); };
-    $('#rels').innerHTML = `<h3>La enlazan · ${ent.length}</h3>${ent.map(([x, l]) => item(x, esc(linea1(x, l)))).join('') || '<p class="hint">Ninguna nota todavía.</p>'}<h3>Enlaza a · ${sal.size}</h3>${[...sal.values()].join('') || '<p class="hint">Escribe [[Nombre]] en la nota para relacionarla.</p>'}${n.tags.length ? `<h3>Etiquetas</h3><p>${n.tags.map(htmlTag).join(' ')}</p>` : ''}`;
+    $('#rels').innerHTML = `<h3>La enlazan · ${ent.length + entD.length}</h3>${entD.map(x => `<button class="it" data-dg="${esc(x)}">◇ ${esc(nomDiag(x))}<small>diagrama</small></button>`).join('')}${ent.map(([x, l]) => item(x, esc(linea1(x, l)))).join('') || (entD.length ? '' : '<p class="hint">Ninguna nota todavía.</p>')}<h3>Enlaza a · ${sal.size}</h3>${[...sal.values()].join('') || '<p class="hint">Escribe [[Nombre]] en la nota para relacionarla.</p>'}${n.tags.length ? `<h3>Etiquetas</h3><p>${n.tags.map(htmlTag).join(' ')}</p>` : ''}`;
   }
   // fuera: carpetas ocultas ('' = notas sin carpeta; una carpeta oculta también sus subcarpetas). tags: etiqueta → 1 pedir, -1 quitar.
   let filtros = null, resalta = null;
-  const LIMPIO = () => ({ etq: false, fant: true, sueltas: true, fuera: [], tags: {}, todas: false, vecinas: false, min: 0 });
+  const LIMPIO = () => ({ etq: false, fant: true, diag: true, sueltas: true, fuera: [], tags: {}, todas: false, vecinas: false, min: 0 });
   function leeFiltros() { return filtros || (filtros = { ...LIMPIO(), ...lsJson('filtros:' + (root ? root.name : ''), {}) }); }
   function guardaFiltros() { ls('filtros:' + (root ? root.name : ''), JSON.stringify(leeFiltros())); }
   const oculta = (c, f) => f.fuera.includes(c) || conPadres(c).some(x => f.fuera.includes(x));
@@ -1335,18 +1382,18 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     for (const n of g.nodos.values()) if (n.nota && !oculta(carpetaDe(n.nota.ruta), f)) { base0.add(n.id); if (pasaTags(n.nota, f)) ver.add(n.id); }
     const veto = id => { const n = g.nodos.get(id).nota; return n.tags.map(clave).some(x => Object.entries(f.tags).some(([t, e]) => e < 0 && (x === t || x.startsWith(t + '/')))); };
     if (pideT && f.vecinas) { const mas = []; for (const e of g.aristas) if (e.tipo === 'nota') for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) if (ver.has(a) && !ver.has(b) && base0.has(b) && !veto(b)) mas.push(b); mas.forEach(x => ver.add(x)); }
-    let ar = g.aristas.filter(e => e.tipo === 'nota' ? ver.has(e.a) && ver.has(e.b) : (e.tipo === 'fant' ? f.fant : f.etq) && (ver.has(e.a) || ver.has(e.b)));
+    let ar = g.aristas.filter(e => e.tipo === 'nota' ? ver.has(e.a) && ver.has(e.b) : (e.tipo === 'fant' ? f.fant : e.tipo === 'diag' ? f.diag : f.etq) && (ver.has(e.a) || ver.has(e.b)));
     if (f.min || !f.sueltas) { const gr = new Map(); for (const e of ar) for (const x of [e.a, e.b]) gr.set(x, (gr.get(x) || 0) + 1); const m = Math.max(f.min, f.sueltas ? 0 : 1); for (const x of [...ver]) if ((gr.get(x) || 0) < m) ver.delete(x); ar = ar.filter(e => [e.a, e.b].every(x => ver.has(x) || !g.nodos.get(x).nota) && (ver.has(e.a) || ver.has(e.b))); }
     const con = new Set(ar.flatMap(e => [e.a, e.b])); return { nodos: [...g.nodos.values()].filter(n => ver.has(n.id) || (!n.nota && con.has(n.id))), aristas: ar, notas: ver.size };
   }
-  const activos = f => f.fuera.length + Object.keys(f.tags).length + (f.min ? 1 : 0) + (f.sueltas ? 0 : 1) + (f.fant ? 0 : 1);
+  const activos = f => f.fuera.length + Object.keys(f.tags).length + (f.min ? 1 : 0) + (f.sueltas ? 0 : 1) + (f.fant ? 0 : 1) + (f.diag ? 0 : 1);
   function pintaFiltros() {
     const c = $('#filtros'), f = leeFiltros(), y = c.scrollTop, cs = [...new Set([...notas.keys()].flatMap(r => conPadres(carpetaDe(r))))].sort(orden), raiz = [...notas.keys()].some(r => !r.includes('/'));
     const cuenta = new Map(), nom = new Map(); for (const n of notas.values()) for (const t of n.tags) { const k = clave(t); cuenta.set(k, (cuenta.get(k) || 0) + 1); if (!nom.has(k)) nom.set(k, t); } for (const t of Object.keys(f.tags)) if (!nom.has(t)) nom.set(t, t);
     const ck = (k, t) => `<label class="check"><input type="checkbox" data-op="${k}"${f[k] ? ' checked' : ''}> ${t}</label>`, foco = document.activeElement, id = foco && c.contains(foco) ? foco.dataset.id : null;
     const car = (x, t, sang) => { const padre = x && carpetaDe(x) && oculta(carpetaDe(x), f); return `<label class="check" style="padding-left:${sang * 16}px"><input type="checkbox" data-id="c${esc(x)}" data-car="${esc(x)}"${oculta(x, f) ? '' : ' checked'}${padre ? ' disabled' : ''}> <span>${esc(t)}</span></label>`; };
     c.innerHTML = `<div class="fila" style="justify-content:space-between"><b id="f-n"></b><span class="fila"><button class="btn ico" id="f-x">Limpiar</button><button class="btn ico" id="f-c" aria-label="Cerrar filtros">✕</button></span></div>
-      <h3>Mostrar</h3>${ck('etq', 'Etiquetas como nodos')}${ck('fant', 'Conceptos sin crear')}${ck('sueltas', 'Notas sueltas')}<label class="check" style="margin-top:4px">Con al menos <input id="f-m" data-id="m" type="number" min="0" max="99" value="${f.min}" style="width:60px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"> relaciones</label>
+      <h3>Mostrar</h3>${ck('etq', 'Etiquetas como nodos')}${ck('fant', 'Conceptos sin crear')}${ck('diag', 'Diagramas con enlaces')}${ck('sueltas', 'Notas sueltas')}<label class="check" style="margin-top:4px">Con al menos <input id="f-m" data-id="m" type="number" min="0" max="99" value="${f.min}" style="width:60px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"> relaciones</label>
       ${cs.length ? `<h3>Carpetas <span><button data-todas="1">Todas</button><button data-todas="0">Ninguna</button></span></h3>${raiz ? car('', 'Sin carpeta', 0) : ''}${cs.map(x => car(x, base(x), x.split('/').length - 1)).join('')}` : ''}
       <h3>Etiquetas</h3>${nom.size ? `<p class="hint" style="margin:0 0 6px">Un toque: solo esas. Otro: quitarlas. Otro: da igual.</p><div class="chips">${[...nom].sort((a, b) => orden(a[1], b[1])).map(([k, t]) => { const e = f.tags[k] || 0; return `<button data-id="t${esc(k)}" data-t="${esc(k)}" data-e="${e}" aria-label="${esc(t)}: ${e > 0 ? 'solo estas' : e < 0 ? 'quitadas' : 'da igual'}">#${esc(t)} ${cuenta.get(k) || 0}</button>`; }).join('')}</div>
         <div style="margin-top:8px"><label class="check"><input type="checkbox" data-op="todas"${f.todas ? ' checked' : ''}> Que tengan todas las elegidas</label>${ck('vecinas', 'Incluir también las notas enlazadas con ellas')}</div>` : '<p class="hint" style="margin:0">Ninguna nota tiene etiquetas. Escribe #etiqueta en una nota.</p>'}`;

@@ -9,7 +9,8 @@ Sin backend, sin build.
 2. Todo el HTML, CSS y JS va en `index.html`. La única dependencia es `drawio/`, que se genera con
    `actualiza-drawio.sh`: no editarla a mano. Debe funcionar sin conexión (`sw.js`).
 3. Las notas nunca se guardan en el repositorio. Son archivos `.md` normales y compatibles con Obsidian: no añadir
-   metadatos propios a las notas. El único archivo propio es `repaso.json`.
+   metadatos propios a las notas. La app no crea archivos propios en la carpeta (`repaso.json` es de una
+   versión antigua: se ignora).
    **Nada sale del dispositivo**: no relajar la `Content-Security-Policy` ni añadir peticiones a servidores.
 4. La carpeta se abre con File System Access API; el handle se recuerda en IndexedDB.
 5. Español en toda la interfaz, incluidos los errores.
@@ -26,7 +27,9 @@ Sin backend, sin build.
 - **Editor** — `BOTONES` y `formato()`; se inserta con `inserta()` para que funcione deshacer.
 - **Diagramas** — `editaDiagrama()` abre `drawio/index.html` en un iframe y habla con él por `postMessage` (protocolo
   JSON de embed). Sin `allow-popups` y con su propia CSP, para que nada salga. En `sw.js` tiene caché propia (`DRAWIO`).
-- **Repaso** — `repasa()`; fechas en `repaso.json`, fusionadas por `u` (último repaso).
+- **Enlaces en diagramas** — rutas relativas codificadas en el atributo `link`; `diags` los guarda, `zonasDiag()` pone los
+  botones sobre la imagen, `cambiaEnlacesDiag()` los reescribe. `engancha()` usa clases internas de draw.io
+  (`EditorUi.installMessageHandler`, `Graph.getAbsoluteUrl`): comprobarlo al actualizar draw.io.
 - **Mapas** — `grafoTodo()` calcula nodos y aristas (con memoria por `sello`); `creaGrafo()` es el lienzo con las
   fuerzas y los gestos, usado por el mapa local y el global.
 - **Filtros del mapa** — `leeFiltros()`, `filtrado()` y `pintaFiltros()`; se recuerdan por carpeta abierta.
