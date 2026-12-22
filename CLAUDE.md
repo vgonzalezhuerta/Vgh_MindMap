@@ -35,6 +35,6 @@ Sin backend, sin build.
 
 ## Al terminar cualquier cambio
 
-1. Sube `VERSION` en `sw.js` (`mindmap-vN`; el prefijo importa: solo se borran las cachés propias).
+1. Sube `VERSION` en `sw.js` y en `index.html`, iguales (`mindmap-vN`; el prefijo importa: solo se borran las cachés propias).
 2. Prueba en el navegador; en las pruebas se puede sustituir `showDirectoryPicker` por una carpeta de
    `navigator.storage.getDirectory()`.

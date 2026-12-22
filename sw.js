@@ -1,11 +1,11 @@
-// Sube VERSION en cada cambio de la app: es el número que enseña la insignia de la cabecera.
-const VERSION = 'mindmap-v5';
+// Sube VERSION en cada cambio de la app, aquí y en index.html (tienen que coincidir): si difieren, la app ofrece «Actualizar».
+const VERSION = 'mindmap-v6';
 // Caché aparte para el editor de diagramas: es grande y solo cambia cuando se actualiza draw.io.
 const DRAWIO = 'mindmap-drawio-33.0.7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icono-fuente.svg', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 // En GitHub Pages todas las apps del usuario comparten origen: solo se borran las cachés propias.
@@ -13,7 +13,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mindmap-') && k !== VERSION && k !== DRAWIO).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-// Red primero y caché si no hay conexión.
+// Red primero (preguntando siempre al servidor, sin la caché de 10 minutos de GitHub Pages) y caché si no hay conexión.
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
@@ -25,7 +25,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith(
-    fetch(req).then(res => {
+    fetch(req.url, { cache: 'no-cache' }).then(res => {
       if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(VERSION).then(c => c.put(req, copy))); }
       return res;
     }).catch(async () => {

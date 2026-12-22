@@ -119,6 +119,10 @@ dialog.ancho{width:min(720px,calc(100vw - 24px))}
 .leer mark{background:var(--mark);color:inherit}
 .leer hr{border:0;border-top:1px solid var(--line);margin:1.5em 0}
 .leer li.tarea{list-style:none;margin-left:-1.3em}
+.etqs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.etqs .tag{padding:3px 10px}.etqs .par{display:inline-flex}.etqs .par .tag:first-child{border-radius:999px 0 0 999px;padding-right:4px}.etqs .par .tag:last-child{border-radius:0 999px 999px 0;padding-left:4px;color:var(--muted)}
+.etqs .mas{border:1px dashed var(--line);background:none;border-radius:999px;padding:2px 10px;font-size:.85em;color:var(--muted)}
+.chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.chips button[disabled]{opacity:.6}
 .tag{border:0;background:var(--accent-soft);border-radius:999px;padding:1px 9px;font-size:.85em}
 #panel h3{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 4px}
 #panel .cabg{display:flex;align-items:center;justify-content:space-between;gap:8px}#panel .cabg h3{margin:0}
@@ -217,6 +221,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
+  const VERSION = 'mindmap-v6'; // la misma que en sw.js
   let dirs = new Set(); // carpetas que existen en el disco, también las vacías
   let actual = null, vista = 'lista', modo = 'leer', sello = 0;
   const PAPELERA = 'papelera', ADJUNTOS = 'adjuntos', REPASO = 'repaso.json';
@@ -259,17 +264,31 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     return r.sort((a, b) => a.ini - b.ini);
   }
   const reTag = /(^|[\s(,;])#([\p{L}\p{N}_/-]+)/gu;
-  function etiquetas(t) {
+  const reProp = /^(?:tags|etiquetas):[ \t]*(.*)((?:\n[ \t]*-[ \t].*)*)/mi;
+  function etiquetas(t, solo) { // solo: 'prop' (las de las propiedades, como las guarda Obsidian) o 'texto' (#así)
     const r = new Map(), pon = x => { x = x.trim().replace(/^["']|["']$/g, '').replace(/^#/, ''); if (x && !/^\d+$/.test(x) && !r.has(clave(x))) r.set(clave(x), x); };
     const f = reFrente.exec(t);
-    if (f) {
-      const m = /^(?:tags|etiquetas):[ \t]*(.*)((?:\n[ \t]*-[ \t].*)*)/mi.exec(f[0]);
+    if (f && solo !== 'texto') {
+      const m = reProp.exec(f[0]);
       if (m) { m[1].replace(/^\[|\]\s*$/g, '').split(',').forEach(pon); m[2].split('\n').forEach(l => pon(l.replace(/^\s*-\s/, ''))); }
     }
+    if (solo === 'prop') return [...r.values()];
     const cuerpo = tapaCodigo(t.slice(f ? f[0].length : 0)).replace(/\[\[[^\]\n]*\]\]|\]\([^)\n]*\)/g, ' ');
     for (const m of cuerpo.matchAll(reTag)) pon(m[2]);
     return [...r.values()];
   }
+  function conEtiquetas(t, l) { // devuelve el texto con esas etiquetas en las propiedades; el resto no se toca
+    const b = l.length ? 'tags:\n' + l.map(x => '  - ' + x).join('\n') : '', f = reFrente.exec(t);
+    if (!f) return b ? `---\n${b}\n---\n${t}` : t;
+    const m = reProp.exec(f[0]); let c = f[0];
+    if (m) c = c.slice(0, m.index) + (b || '\u0000') + c.slice(m.index + m[0].length); else if (b) c = c.replace(/^---\n/, () => `---\n${b}\n`);
+    c = c.replace(/\u0000\n?/, ''); return (/^---\n\s*---\n?$/.test(c) ? '' : c) + t.slice(f[0].length);
+  }
+  function limpiaEtq(x) {
+    const v = x.trim().replace(/^#/, '').replace(/\s+/g, '-').replace(/^\/+|\/+$/g, ''); if (!v) return '';
+    if (!/^[\p{L}\p{N}_/-]+$/u.test(v)) throw new Error(`«${x.trim()}» no vale: usa letras, números, - , _ o /.`); if (/^\d+$/.test(v)) throw new Error(`«${v}» no vale: una etiqueta no puede ser solo un número.`); return v;
+  }
+  function todasEtiquetas() { const r = new Map(); for (const n of notas.values()) for (const t of n.tags) { const k = clave(t), x = r.get(k); if (x) x.n++; else r.set(k, { t, n: 1 }); } return [...r.values()].sort((a, b) => orden(a.t, b.t)); }
   function analiza(n) { n.links = enlaces(n.txt); n.tags = etiquetas(n.txt); sello++; }
 
   /* ---------- resolución de enlaces ---------- */
@@ -315,9 +334,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- Markdown → HTML (todo el texto pasa por esc) ---------- */
   function html(n) {
     const t = n.txt.replace(/\u0000/g, ''), f = reFrente.exec(t);
-    const tags = f ? etiquetas(f[0]) : [];
-    const pre = tags.length ? `<p>${tags.map(htmlTag).join(' ')}</p>` : '';
-    return pre + bloques(t.slice(f ? f[0].length : 0).split('\n').map(l => l.replace(/^[ \t]+/, x => x.replace(/\t/g, '    '))), n, false);
+    return bloques(t.slice(f ? f[0].length : 0).split('\n').map(l => l.replace(/^[ \t]+/, x => x.replace(/\t/g, '    '))), n, false);
   }
   const htmlTag = x => `<button class="tag" data-tag="${esc(x)}">#${esc(x)}</button>`;
   const reLista = /^( *)([-*+]|\d{1,9}[.)])(?: +(.*)|$)/, reHr = /^ {0,3}([-*_])(?: *\1){2,} *$/, reCab = /^ {0,3}(#{1,6})(?: +(.*?))?(?: +#+)? *$/, reCerca = /^ *(```+|~~~+)(.*)$/;
@@ -660,7 +677,24 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const d = dialogo(`<h2>¿Borrar la carpeta «${esc(c)}»?</h2><p>${nn || na ? `Se moverá entera a <code>papelera</code>, con ${[nn && cuantos(nn, 'nota', 'notas'), na && cuantos(na, 'adjunto', 'adjuntos')].filter(Boolean).join(' y ')}.` : 'Está vacía.'}</p>${fuera ? `<p>${fuera === 1 ? '1 nota de fuera enlaza' : fuera + ' notas de fuera enlazan'} con su contenido; esos enlaces quedarán sin destino.</p>` : ''}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
     d.alEnviar(async () => { const h = actual; await borraCarpetaEntera(c); if (h && !actual) ve({ vista: vista === 'global' ? 'global' : 'lista', ruta: null }, true); else pinta(true); if (!hayError()) flash(nn || na ? 'Carpeta movida a la papelera.' : 'Carpeta borrada.'); });
   }
-  function menuNota(n) { menu(nombre(n), [['Abrir', () => ve({ vista: 'nota', ruta: n.ruta })], ['Renombrar', () => pideRenombrar(n), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'n', r: n.ruta }), 0, 'mov'], ['Borrar', () => pideBorrar(n), 1, 'bor']]); }
+  function ponEtiquetas(n, l) { const t = conEtiquetas(n.txt, l); if (t === n.txt) return; cambia(n, t); if (n === actual) ponTexto(); pinta(true); }
+  function pideEtiquetas(n) {
+    const sel = new Map(etiquetas(n.txt, 'prop').map(x => [clave(x), x])), fijas = new Set(etiquetas(n.txt, 'texto').map(clave)), todas = todasEtiquetas();
+    const d = dialogo(`<h2>Etiquetas de «${esc(nombre(n))}»</h2><div class="field"><label for="d-t">Buscar o crear</label><input id="d-t" autocomplete="off" autocapitalize="off" placeholder="Por ejemplo: física, proyecto/casa"><span class="hint">Separa varias con comas. Con / haces subetiquetas.</span></div><div class="chips" style="margin-top:12px;max-height:40vh;overflow:auto"></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`);
+    const i = d.querySelector('#d-t'), c = d.querySelector('.chips'), pinta1 = () => {
+      const q = norm(i.value.split(',').pop().trim().replace(/^#/, '')), l = todas.filter(x => !q || norm(x.t).includes(q));
+      c.innerHTML = l.map(x => { const k = clave(x.t), f = fijas.has(k) && !sel.has(k); return `<button type="button" data-t="${esc(x.t)}" aria-pressed="${sel.has(k) || f}"${f ? ' disabled title="Está escrita en el texto de la nota: se quita allí"' : ''}>#${esc(x.t)}</button>`; }).join('');
+    };
+    pinta1(); i.focus(); i.oninput = pinta1;
+    c.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; const k = clave(b.dataset.t); if (sel.has(k)) sel.delete(k); else sel.set(k, b.dataset.t); const p = i.value.split(','); p.pop(); i.value = p.length ? p.join(',') + ', ' : ''; pinta1(); };
+    d.alEnviar(async () => { for (const x of i.value.split(',')) { const v = limpiaEtq(x), k = clave(v); if (v && !sel.has(k) && !fijas.has(k)) sel.set(k, (todas.find(y => clave(y.t) === k) || { t: v }).t); } if (notas.get(n.ruta) !== n) throw new Error('La nota ya no está.'); ponEtiquetas(n, [...sel.values()]); });
+  }
+  function pintaEtqs() {
+    const c = $('#etqs'), n = actual; if (!c || !n) return; const p = etiquetas(n.txt, 'prop'), k = new Set(p.map(clave)), t = n.tags.filter(x => !k.has(clave(x)));
+    const h = p.map(x => `<span class="par">${htmlTag(x)}<button class="tag" data-quita="${esc(x)}" aria-label="Quitar la etiqueta ${esc(x)}" title="Quitar">✕</button></span>`).join('') + t.map(htmlTag).join('') + `<button class="mas" id="etq">+ Etiqueta</button>`; if (c.dataset.h === h) return; c.dataset.h = h; c.innerHTML = h;
+    $('#etq').onclick = () => pideEtiquetas(n); c.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => ponEtiquetas(n, etiquetas(n.txt, 'prop').filter(x => clave(x) !== clave(b.dataset.quita))));
+  }
+  function menuNota(n) { menu(nombre(n), [['Abrir', () => ve({ vista: 'nota', ruta: n.ruta })], ['Etiquetas', () => pideEtiquetas(n), 0, 'etq'], ['Renombrar', () => pideRenombrar(n), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'n', r: n.ruta }), 0, 'mov'], ['Borrar', () => pideBorrar(n), 1, 'bor']]); }
   function pideCarpeta(v) {
     const d = dialogo(`<h2>Nueva carpeta</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(v || '')}" autocomplete="off"><span class="hint">Para crearla dentro de otra: Otra/Nombre</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Crear</button></div>`);
     const i = d.querySelector('#d-r'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
@@ -696,7 +730,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     function rueda() { if (!a || !a.activo) return; const r = ar.getBoundingClientRect(), v = a.y < r.top + 36 ? -7 : a.y > r.bottom - 36 ? 7 : 0; if (v) { ar.scrollTop += v; mira(); } a.raf = requestAnimationFrame(rueda); }
     function fin(suelta) {
       if (!a) return; const x = a; a = null; clearTimeout(x.reloj); clearTimeout(x.abre); if (!x.activo) return; cancelAnimationFrame(x.raf); x.som.remove(); x.el.classList.remove('llevado'); ar.classList.remove('arrastra'); limpia();
-      sinClic = true; setTimeout(() => { sinClic = false; }, 60); if (suelta && x.dest !== null) mueve(x.q, x.dest);
+      sinClic = true; setTimeout(() => { sinClic = false; }, 60); if (suelta && x.dest !== null) mueve(x.q, x.dest); else if (suelta && !carpetas().length) flash('Aún no hay carpetas: crea una con 📁+ y arrastra hasta ella.');
     }
     ar.addEventListener('pointerdown', e => {
       if (e.button || a || !e.isPrimary || e.target.closest('[data-menu],[data-nm],[data-dgm]')) return; const el = e.target.closest('[data-r],[data-dg],summary'); if (!el) return;
@@ -948,7 +982,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (vista === 'global') pintaGlobal(); else pintaPanel();
   }
   const item = (n, extra) => `<button class="it" data-r="${esc(n.ruta)}" aria-current="${n === actual}">${esc(nombre(n))}${extra ? `<small>${extra}</small>` : ''}</button>`;
-  function pintaLista() {
+  function pintaLista() { if (!haySucias() && / notas$/.test($('#sync').textContent)) setSync(`${notas.size} notas`);
     const q = $('#q').value.trim(), ar = $('#arbol'), y = ar.scrollTop, todas = [...notas.values()].sort((a, b) => orden(nombre(a), nombre(b)));
     if (!todas.length && !adjuntos.size && !dirs.size) ar.innerHTML = '<p class="hint" style="padding:10px">Esta carpeta no tiene notas todavía. Pulsa <b>+</b> para crear la primera y enlaza conceptos escribiendo <code>[[Nombre]]</code>.</p>';
     else if (q) {
@@ -988,15 +1022,15 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const v = $('#nota'), n = actual; v.dataset.ruta = n ? n.ruta : '';
     if (!n) { v.innerHTML = '<div class="hero"><h2>Ninguna nota abierta</h2><p>Elige una de la lista, crea una con <b>+</b> o entra por el mapa global.</p></div>'; return; }
     const ed = modo === 'editar', b = (m, t, c) => `<button data-m="${m}" class="${c || ''}" aria-pressed="${modo === m || (m === 'leer' && modo === 'rel' && !esMovil())}">${t}</button>`;
-    v.innerHTML = `<div class="barra"><div class="tit">${esc(nombre(n))}<small>${esc(carpetaDe(n.ruta))}</small></div><div class="seg">${b('leer', 'Leer')}${b('editar', 'Editar')}${b('rel', 'Mapa', 'solo-movil')}</div><button class="btn ico" id="ren" title="Renombrar o mover" aria-label="Renombrar o mover">✎</button><button class="btn ico" id="bor" title="Borrar" aria-label="Borrar">🗑</button></div>`
+    v.innerHTML = `<div class="barra"><div class="tit">${esc(nombre(n))}<small>${esc(carpetaDe(n.ruta))}</small></div><div class="seg">${b('leer', 'Leer')}${b('editar', 'Editar')}${b('rel', 'Mapa', 'solo-movil')}</div><button class="btn ico" id="ren" title="Renombrar o mover" aria-label="Renombrar o mover">✎</button><button class="btn ico" id="bor" title="Borrar" aria-label="Borrar">🗑</button></div><div class="etqs" id="etqs"></div>`
       + (ed ? `<div id="fmt" role="toolbar" aria-label="Formato"><select id="f-h" aria-label="Encabezado"><option value="">Encabezado</option><option value="1">Título 1</option><option value="2">Título 2</option><option value="3">Título 3</option><option value="4">Título 4</option><option value="0">Texto normal</option></select>${BOTONES.map(([k, t, n]) => `<button data-f="${k}" title="${n}" aria-label="${n}">${t}</button>`).join('')}</div><textarea id="txt" spellcheck="false" autocomplete="off" writingsuggestions="false" aria-label="Texto de la nota" placeholder="Escribe en Markdown. Enlaza conceptos con [[Nombre]]."></textarea>` : `<article id="leer" class="leer" tabindex="0"></article>`);
     v.querySelectorAll('[data-m]').forEach(x => x.onclick = () => { ve({ vista: 'nota', modo: x.dataset.m }, true); if (modo === 'editar') $('#txt').focus({ preventScroll: true }); });
-    $('#ren').onclick = () => pideRenombrar(n); $('#bor').onclick = () => pideBorrar(n);
+    pintaEtqs(); $('#ren').onclick = () => pideRenombrar(n); $('#bor').onclick = () => pideBorrar(n);
     $('#app').style.setProperty('--alto-barra', v.querySelector('.barra').offsetHeight + 'px');
     if (ed) { conectaEditor(n); if (!n.txt) $('#txt').focus(); } else { const l = $('#leer'); l.innerHTML = n.txt.trim() ? html(n) : '<p class="hint">Nota vacía. Pulsa «Editar» para escribir.</p>'; l.onclick = clicLectura; l.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-diag]')) { e.preventDefault(); editaDiagrama(e.target.dataset.adj); } }; ponImagenes(l); }
   }
   function ponTexto() { // el texto de la nota abierta ha cambiado desde fuera del editor
-    const t = $('#txt'); if (t && modo === 'editar') { const s = t.selectionStart, y = t.scrollTop; t.value = actual.txt; t.setSelectionRange(s, s); t.scrollTop = y; }
+    pintaEtqs(); const t = $('#txt'); if (t && modo === 'editar') { const s = t.selectionStart, y = t.scrollTop; t.value = actual.txt; t.setSelectionRange(s, s); t.scrollTop = y; }
   }
   const urls = new Map();
   // Chromium deja vacío el tipo de los archivos con tildes en el nombre, y sin tipo un SVG no se pinta.
@@ -1207,7 +1241,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function inserta(t, s) { t.focus(); if (!document.execCommand('insertText', false, s)) { t.setRangeText(s, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input')); } }
   function conectaEditor(n) {
     const t = $('#txt'); t.value = n.txt; t.setSelectionRange(0, 0);
-    t.oninput = () => { cambia(n, t.value); sugiere(t, n); clearTimeout(relojPanel); relojPanel = setTimeout(() => { if (vista !== 'global') pintaPanel(); }, 500); };
+    t.oninput = () => { cambia(n, t.value); pintaEtqs(); sugiere(t, n); clearTimeout(relojPanel); relojPanel = setTimeout(() => { if (vista !== 'global') pintaPanel(); }, 500); };
     t.onkeydown = teclaSug; t.onblur = () => setTimeout(() => $('#sug').hidden = true, 150); t.onscroll = () => $('#sug').hidden = true;
     const fm = $('#fmt'); fm.onpointerdown = e => { if (!e.target.closest('select')) e.preventDefault(); }; fm.onmousedown = fm.onpointerdown;
     fm.onclick = e => { const b = e.target.closest('[data-f]'); if (b) formato(t, n, b.dataset.f); };
@@ -1223,18 +1257,27 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   let sug = [], sel = 0;
   function sugiere(t, n) {
-    const c = $('#sug'), m = /\[\[([^\[\]\n|#]*)$/.exec(t.value.slice(Math.max(0, t.selectionStart - 120), t.selectionStart)); if (!m) { c.hidden = true; return; }
+    const c = $('#sug'), m = /\[\[([^\[\]\n|#]*)$/.exec(t.value.slice(Math.max(0, t.selectionStart - 120), t.selectionStart)); if (!m) { if (!sugiereTag(t)) c.hidden = true; return; }
     const k = norm(m[1].trim()), p = x => { const y = norm(x); return y.startsWith(k) ? 0 : y.includes(k) ? 1 : 2; }, g = grafoTodo();
     sug = [...notas.values()].filter(x => x !== n).map(x => ({ txt: nombre(x), sub: carpetaDe(x.ruta), poner: destinoWiki(x, n) }))
       .concat([...g.nodos.values()].filter(x => x.tipo === 'fant' && norm(x.crear) !== k).map(x => ({ txt: x.nombre, sub: 'sin crear', poner: x.crear })))
       .filter(x => p(x.txt) < 2).sort((a, b) => p(a.txt) - p(b.txt) || orden(a.txt, b.txt)).slice(0, 8);
-    if (!sug.length) { c.hidden = true; return; } sel = 0; c.hidden = false;
+    abreSug(t);
+  }
+  function sugiereTag(t) { // tras #letra
+    const a = t.value.slice(Math.max(0, t.selectionStart - 80), t.selectionStart), m = /(?:^|[\s(,;])#([\p{L}\p{N}_/-]+)$/u.exec(a); if (!m) return false; const k = norm(m[1]), ini = t.selectionStart - m[1].length;
+    sug = todasEtiquetas().filter(x => norm(x.t).includes(k) && !(x.n === 1 && clave(x.t) === clave(m[1]))).sort((x, y) => norm(y.t).startsWith(k) - norm(x.t).startsWith(k)).slice(0, 8).map(x => ({ txt: '#' + x.t, sub: x.n === 1 ? '1 nota' : x.n + ' notas', tag: x.t, ini }));
+    if (sug.some(x => clave(x.tag) === clave(m[1]))) sug = []; abreSug(t); return true;
+  }
+  function abreSug(t) {
+    const c = $('#sug'); if (!sug.length) { c.hidden = true; return; } sel = 0; c.hidden = false;
     c.innerHTML = sug.map((x, i) => `<button class="it" role="option" data-i="${i}" aria-selected="${!i}">${esc(x.txt)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</button>`).join('');
     const { x, y } = cursorXY(t), h = c.offsetHeight; c.style.left = Math.max(8, Math.min(x, innerWidth - c.offsetWidth - 8)) + 'px'; c.style.top = (y + 28 + h < innerHeight ? y + 28 : Math.max(4, y - h - 4)) + 'px';
     c.onpointerdown = e => e.preventDefault(); c.onclick = e => { const b = e.target.closest('[data-i]'); if (b) eligeSug(+b.dataset.i); };
   }
   function eligeSug(i) {
     const t = $('#txt'), c = t.selectionStart, a = t.value.lastIndexOf('[[', c - 1) + 2; $('#sug').hidden = true;
+    if (sug[i].tag) { t.setSelectionRange(sug[i].ini, c); inserta(t, sug[i].tag + ' '); $('#sug').hidden = true; return; }
     t.setSelectionRange(a, c + (t.value.startsWith(']]', c) ? 2 : 0)); inserta(t, sug[i].poner + ']]');
   }
   function teclaSug(e) {
@@ -1332,10 +1375,17 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (h) $('#abrir').onclick = async () => { try { if (await permiso(h, true)) await abre(h); else setStatus('Sin permiso no puedo leer la carpeta. Vuelve a pulsar y acepta.', true); } catch (e) { setStatus('No se pudo abrir la carpeta: ' + e.message, true); } };
   }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').then(reg => {
-      const b = $('#ver'), pideV = () => { const c = navigator.serviceWorker.controller; if (!c) return; const ch = new MessageChannel(); ch.port1.onmessage = e => { b.hidden = false; b.textContent = e.data; }; c.postMessage('version', [ch.port2]); };
-      pideV(); navigator.serviceWorker.addEventListener('controllerchange', pideV);
-      b.onclick = () => { if (b.classList.contains('new')) location.reload(); else reg.update().then(() => { if (reg.installing || reg.waiting) { b.classList.add('new'); b.textContent = 'Nueva versión · recargar'; } else flash('Ya tienes la última versión.'); }).catch(() => setStatus('No se pudo comprobar la versión: sin conexión.', true)); };
+    // La insignia enseña la versión de ESTA pantalla; si el servicio en segundo plano ya tiene otra, se ofrece recargar.
+    const b = $('#ver'), sw = navigator.serviceWorker; b.hidden = false; b.textContent = VERSION;
+    const nueva = () => { if (b.classList.contains('new')) return; b.classList.add('new'); b.textContent = 'Actualizar'; b.title = 'Hay una versión nueva de la app'; };
+    const mira = () => { const c = sw.controller; if (!c) return; const ch = new MessageChannel(); ch.port1.onmessage = e => { const num = x => +/\d+$/.exec(x); if (num(e.data) > num(VERSION)) nueva(); }; c.postMessage('version', [ch.port2]); };
+    sw.addEventListener('controllerchange', mira);
+    sw.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      mira(); let ult = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ult > 60000) { ult = Date.now(); reg.update().catch(() => { }); } });
+      b.onclick = async () => {
+        if (b.classList.contains('new')) { await vacia().catch(() => { }); if (haySucias()) return setStatus('Hay notas sin guardar: no recargo para no perderlas.', true); return location.reload(); }
+        reg.update().then(() => { if (!reg.installing && !reg.waiting) flash('Ya tienes la última versión.'); }, () => setStatus('No se pudo comprobar la versión: sin conexión.', true));
+      };
     }).catch(() => { });
   }
   window.__mm = { nodosLocal: gLocal.nodos, nodosGlobal: gGlobal.nodos }; // para las pruebas
