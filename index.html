@@ -101,6 +101,8 @@ dialog.ancho{width:min(720px,calc(100vw - 24px))}
 .leer td,.leer th{border:1px solid var(--line);padding:5px 10px;text-align:left}
 .leer img{max-width:100%;border-radius:6px}
 .leer img[data-diag]{background:#fff;max-height:80vh;padding:8px;cursor:pointer}.leer img[data-diag]:hover{outline:2px solid var(--accent)}
+.diag{position:relative;display:inline-block;max-width:100%}.diag>button{position:absolute;top:6px;right:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 10px;font-weight:700}.tarjeta .diag>button{display:none}
+.fd{display:flex;align-items:center}.fd .it{flex:1;min-width:0}.fd>button:last-child{border:0;background:none;color:var(--muted);padding:6px 10px;border-radius:6px;font-weight:700}.fd>button:last-child:hover{background:var(--bg)}
 #dg{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden}
 #dg[open]{display:flex;flex-direction:column}#dg .barra{flex-wrap:nowrap;padding:max(6px,env(safe-area-inset-top,0)) 10px 6px}#dg .tit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #dg .zona{flex:1;position:relative;min-height:0}#dg iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}#dg .cargando{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:var(--panel);color:var(--muted)}
@@ -232,11 +234,11 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const w = reWiki(), k = reMd();
     while ((m = w.exec(s))) {
       const crudo = m[2].replace(/\\$/, ''), destino = crudo.trim(); if (!destino) continue;
-      const ini = m.index + m[1].length + 2; r.push({ tipo: 'wiki', destino, ini, fin: ini + crudo.length });
+      const ini = m.index + m[1].length + 2; r.push({ tipo: 'wiki', destino, ini, fin: ini + crudo.length, desde: m.index, hasta: w.lastIndex });
     }
     while ((m = k.exec(s))) {
       const p = parteMd(m[3]); if (!p || !(/\.md$/i.test(p.ruta) || EXT_ADJ.test(p.ruta))) continue;
-      const ini = m.index + m[1].length + m[2].length + 3; r.push({ tipo: 'md', destino: p.ruta, ini, fin: ini + m[3].length, crudo: m[3] });
+      const ini = m.index + m[1].length + m[2].length + 3; r.push({ tipo: 'md', destino: p.ruta, ini, fin: ini + m[3].length, crudo: m[3], desde: m.index, hasta: k.lastIndex });
     }
     return r.sort((a, b) => a.ini - b.ini);
   }
@@ -355,7 +357,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       const l = { tipo, destino }, hay = !destino || resuelve(l, n);
       return ap(`<a href="#" data-tipo="${tipo}" data-d="${esc(destino)}" data-a="${esc(ancla)}"${hay ? '' : ' class="fant" title="Nota sin crear"'}>`) + texto + ap('</a>');
     };
-    const adj = (d, img, alt) => { const r = resuelveAdj(d, n); if (!r) return ap(`<span class="hint">[no encontrado: ${esc(d)}]</span>`); return img && /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i.test(r) ? ap(ES_DIAG.test(r) ? `<img data-adj="${esc(r)}" data-diag tabindex="0" role="button" title="Editar diagrama" alt="${esc(alt || 'Diagrama ' + nomDiag(r))}">` : `<img data-adj="${esc(r)}" alt="${esc(alt)}">`) : ap(`<a href="#" data-abre="${esc(r)}">📎 ${esc(alt || base(r))}</a>`); };
+    const adj = (d, img, alt) => { const r = resuelveAdj(d, n); if (!r) return ap(`<span class="hint">[no encontrado: ${esc(d)}]</span>`); return img && /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i.test(r) ? ap(ES_DIAG.test(r) ? `<span class="diag"><img data-adj="${esc(r)}" data-diag tabindex="0" role="button" title="Editar diagrama" alt="${esc(alt || 'Diagrama ' + nomDiag(r))}"><button data-dgm="${esc(r)}" aria-label="Opciones del diagrama ${esc(nomDiag(r))}" title="Renombrar o borrar">⋯</button></span>` : `<img data-adj="${esc(r)}" alt="${esc(alt)}">`) : ap(`<a href="#" data-abre="${esc(r)}">📎 ${esc(alt || base(r))}</a>`); };
     s = s.replace(/(`+)(?!`)([^\n]*?[^`])\1(?!`)/g, (_, a, c) => ap(`<code>${esc(c.trim() || c)}</code>`));
     s = s.replace(reWiki(), (todo, ex, d, a, al) => {
       d = d.replace(/\\$/, '').trim(); a = (a || '').slice(1).replace(/\\$/, ''); al = al ? al.slice(1) : '';
@@ -861,20 +863,23 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       else {
         const k = norm(q), a = [], b = [];
         for (const n of todas) { if (norm(sinMd(n.ruta)).includes(k)) a.push(item(n, esc(carpetaDe(n.ruta)))); else if (norm(n.txt).includes(k)) { const l = n.txt.split('\n').find(l => norm(l).includes(k)) || '', i = Math.max(0, norm(l).indexOf(k) - 30); b.push(item(n, esc((i ? '…' : '') + l.slice(i, i + 110)))); } }
-        r = a.concat(b);
+        r = a.concat(b, diagramas().filter(x => norm(nomDiag(x)).includes(k)).map(itemDiag));
       }
       ar.innerHTML = `<p class="hint" style="margin:4px 9px">${r.length} ${r.length === 1 ? 'resultado' : 'resultados'}</p>` + r.slice(0, 300).join('');
     } else {
       const pleg = new Set(lsJson('plegadas', [])), nodo = c => ({ c, notas: [], sub: new Map(), n: 0 }), raiz = nodo('');
       for (const n of todas) { let d = raiz; for (const x of carpetaDe(n.ruta).split('/').filter(Boolean)) { if (!d.sub.has(x)) d.sub.set(x, nodo(d.c ? d.c + '/' + x : x)); d = d.sub.get(x); d.n++; } d.notas.push(n); }
       const dibuja = d => [...d.sub].sort((a, b) => orden(a[0], b[0])).map(([x, h]) => `<details data-c="${esc(h.c)}"${pleg.has(h.c) ? '' : ' open'}><summary><i style="background:var(${colorGrupo(h.c.split('/')[0])})"></i><span>${esc(x)} · ${h.n}</span><button data-menu="${esc(h.c)}" aria-label="Opciones de la carpeta ${esc(x)}" title="Renombrar y más">⋯</button></summary><div>${dibuja(h)}</div></details>`).join('') + d.notas.map(n => item(n)).join('');
-      ar.innerHTML = dibuja(raiz);
+      const dg = diagramas();
+      ar.innerHTML = dibuja(raiz) + (dg.length ? `<details data-c="/diagramas"${pleg.has('/diagramas') ? '' : ' open'}><summary><span>Diagramas · ${dg.length}</span></summary><div>${dg.map(itemDiag).join('')}</div></details>` : '');
       ar.querySelectorAll('details').forEach(d => d.ontoggle = () => { const s = new Set(lsJson('plegadas', [])); d.open ? s.delete(d.dataset.c) : s.add(d.dataset.c); ls('plegadas', JSON.stringify([...s])); });
     }
     ar.scrollTop = y; const p = pendientes().length; $('#repasar').textContent = p ? 'Repasar · ' + p : 'Repasar';
   }
   document.addEventListener('click', e => {
     const mc = e.target.closest('[data-menu]'); if (mc) { e.preventDefault(); return menuCarpeta(mc.dataset.menu); }
+    const dm = e.target.closest('[data-dgm]'); if (dm) return menuDiagrama(dm.dataset.dgm);
+    const dg = e.target.closest('[data-dg]'); if (dg) return editaDiagrama(dg.dataset.dg);
     const r = e.target.closest('[data-r]'); if (r) return ve({ vista: 'nota', ruta: r.dataset.r });
     const t = e.target.closest('[data-tag]'); if (t) return buscaTag(t.dataset.tag);
     const c = e.target.closest('[data-crear]'); if (c) return pideNueva(c.dataset.crear);
@@ -895,8 +900,10 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const t = $('#txt'); if (t && modo === 'editar') { const s = t.selectionStart, y = t.scrollTop; t.value = actual.txt; t.setSelectionRange(s, s); t.scrollTop = y; }
   }
   const urls = new Map();
+  // Chromium deja vacío el tipo de los archivos con tildes en el nombre, y sin tipo un SVG no se pinta.
+  const tipoDe = r => { const x = r.slice(r.lastIndexOf('.') + 1).toLowerCase(); return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', bmp: 'image/bmp', pdf: 'application/pdf', mp3: 'audio/mpeg', mp4: 'video/mp4', webm: 'video/webm', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', txt: 'text/plain', csv: 'text/plain', json: 'application/json' }[x] || ''; };
   // La fecha del archivo va con la dirección: si la imagen o el diagrama cambian, se vuelve a leer.
-  async function urlAdj(r) { const f = await adjuntos.get(r).getFile(), u = urls.get(r); if (u && u.mod === f.lastModified) return u.url; if (u) URL.revokeObjectURL(u.url); const url = URL.createObjectURL(f); urls.set(r, { url, mod: f.lastModified }); return url; }
+  async function urlAdj(r) { const f = await adjuntos.get(r).getFile(), u = urls.get(r); if (u && u.mod === f.lastModified) return u.url; if (u) URL.revokeObjectURL(u.url); const url = URL.createObjectURL(f.type ? f : new Blob([f], { type: tipoDe(r) })); urls.set(r, { url, mod: f.lastModified }); return url; }
   function ponImagenes(l) { l.querySelectorAll('img[data-adj]').forEach(async i => { try { i.src = await urlAdj(i.dataset.adj); } catch (e) { i.replaceWith(`[no se pudo leer ${i.dataset.adj}]`); } }); }
   async function clicLectura(e) {
     const g = e.target.closest('[data-diag]'); if (g) return editaDiagrama(g.dataset.adj);
@@ -951,7 +958,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const a = t.selectionStart, b = t.selectionEnd, puestas = [];
     try {
       for (const f of archivos) {
-        const ext = TIPO_IMG[f.type]; if (!ext) throw new Error(`«${f.name}» no es una imagen que el navegador pueda mostrar (usa JPG, PNG, WebP o GIF)`);
+        const ext = TIPO_IMG[f.type || tipoDe(f.name)]; if (!ext) throw new Error(`«${f.name}» no es una imagen que el navegador pueda mostrar (usa JPG, PNG, WebP o GIF)`);
         const nom = pegada ? 'imagen ' + marcaHora() : f.name.replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|#^\[\]\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '') || 'imagen';
         const r = await enCola(async () => { let r, i = 1; do r = `${ADJUNTOS}/${nom}${i > 1 ? ' ' + i : ''}.${ext}`; while (++i && (adjNombre.has(clave(base(r))) || await leeSiHay(r))); await escribe(r, f); const [d, x] = await dirDe(r); adjuntos.set(r, await d.getFileHandle(x)); indexa(); return r; });
         puestas.push(`![[${destinoAdj(r, n)}]]`);
@@ -974,6 +981,51 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       do r = `${ADJUNTOS}/${nom}${i > 1 ? ' ' + i : ''}.drawio.svg`; while (++i && (adjNombre.has(clave(base(r))) || await leeSiHay(r)));
       return () => editaDiagrama(r, LIBS[tipo], () => { if ($('#txt') !== t) return setStatus(`El diagrama está en «${r}», pero la nota ya no estaba abierta para insertarlo.`, true); t.focus(); t.setSelectionRange(a, b); bloque(t, `![[${destinoAdj(r, n)}]]`); });
     });
+  }
+  const diagramas = () => [...adjuntos.keys()].filter(r => ES_DIAG.test(r)).sort((a, b) => orden(nomDiag(a), nomDiag(b)));
+  const lleva = (l, x, r) => esAdjunto(l) && !resuelve(l, x) && resuelveAdj(l.destino, x) === r;
+  const usos = r => [...notas.values()].filter(x => x.links.some(l => lleva(l, x, r)));
+  const itemDiag = r => `<div class="fd"><button class="it" data-dg="${esc(r)}">◇ ${esc(nomDiag(r))}</button><button data-dgm="${esc(r)}" aria-label="Opciones del diagrama ${esc(nomDiag(r))}" title="Renombrar o borrar">⋯</button></div>`;
+  function renombraDiagrama(r, nuevo) {
+    return enCola(async () => {
+      if (nuevo === r) return 0; const mayus = clave(nuevo) === clave(r), ya = () => { throw new Error('Ya hay un diagrama con ese nombre.'); };
+      if (!mayus && ([...adjuntos.keys()].some(k => clave(k) === clave(nuevo)) || await leeSiHay(nuevo))) ya();
+      const datos = await (await lee(r)).arrayBuffer(); let tmp;
+      if (mayus) { tmp = `${PAPELERA}/${nomDiag(r)} (${marcaHora()})${ES_DIAG.exec(r)[0]}`; await escribe(tmp, datos); await borraArchivo(r); }
+      await escribe(nuevo, datos); await borraArchivo(tmp || r);
+      const [d, x] = await dirDe(nuevo); adjuntos.set(r, await d.getFileHandle(x)); return guardaTocadas(traslada(new Map([[r, nuevo]])));
+    });
+  }
+  function borraDiagrama(r, quita) {
+    return enCola(async () => {
+      const f = await leeSiHay(r); if (f) { await escribe(`${PAPELERA}/${nomDiag(r)} (${marcaHora()})${ES_DIAG.exec(r)[0]}`, await f.arrayBuffer()); await borraArchivo(r); }
+      const tocadas = [];
+      if (quita) for (const x of usos(r)) { // solo las imágenes insertadas; si la línea se queda vacía, se va entera
+        let s = x.txt; for (const l of [...x.links].reverse()) {
+          if (s[l.desde] !== '!' || !lleva(l, x, r)) continue; let a = l.desde, b = l.hasta; const i = s.lastIndexOf('\n', a - 1) + 1; let j = s.indexOf('\n', b); if (j < 0) j = s.length;
+          if (!(s.slice(i, a) + s.slice(b, j)).trim()) { a = i; b = Math.min(s.length, j + 1); if (s[b] === '\n' && (!a || s.slice(0, a).endsWith('\n\n'))) b++; } s = s.slice(0, a) + s.slice(b);
+        }
+        if (s !== x.txt) { x.txt = s; x.sucio = true; analiza(x); tocadas.push(x); if (x === actual) ponTexto(); }
+      }
+      adjuntos.delete(r); const u = urls.get(r); if (u) URL.revokeObjectURL(u.url); urls.delete(r); indexa(); return guardaTocadas(tocadas);
+    });
+  }
+  function menuDiagrama(r) {
+    const d = dialogo(`<h2>${esc(nomDiag(r))}</h2><div class="menu"><button type="button" class="btn" data-k="ed">Editar diagrama</button><button type="button" class="btn" data-k="ren">Renombrar</button><button type="button" class="btn danger" data-k="bor">Borrar</button></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button></div>`);
+    d.querySelector('.menu').onclick = e => { const k = e.target.dataset.k; if (!k) return; d.close(); if (k === 'ed') editaDiagrama(r); else if (k === 'ren') pideRenombrarDiag(r); else pideBorrarDiag(r); };
+  }
+  function pideRenombrarDiag(r) {
+    const d = dialogo(`<h2>Renombrar diagrama</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(nomDiag(r))}" autocomplete="off"><span class="hint">Las notas que lo usan se actualizan solas.</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`);
+    d.querySelector('#d-r').select();
+    d.alEnviar(async () => {
+      const v = d.querySelector('#d-r').value.trim().replace(ES_DIAG, ''); if (v.includes('/')) throw new Error('El nombre no puede llevar /.'); const n = sinMd(rutaValida(v)), c = carpetaDe(r);
+      const k = await renombraDiagrama(r, (c ? c + '/' : '') + n + ES_DIAG.exec(r)[0]); pinta(true); if ($('#status').hidden) flash(k ? `Diagrama renombrado; actualizado en ${k} ${k === 1 ? 'nota' : 'notas'}.` : 'Diagrama renombrado.');
+    });
+  }
+  function pideBorrarDiag(r) {
+    const u = usos(r), l = u.slice(0, 5).map(x => `«${esc(nombre(x))}»`).join(', ') + (u.length > 5 ? '…' : '');
+    const d = dialogo(`<h2>¿Borrar «${esc(nomDiag(r))}»?</h2><p>Se moverá a la carpeta <code>papelera</code>.</p>${u.length ? `<p>Lo ${u.length === 1 ? 'usa 1 nota' : `usan ${u.length} notas`}: ${l}.</p><label class="check"><input type="checkbox" id="d-q" checked> Quitarlo también de ${u.length === 1 ? 'esa nota' : 'esas notas'}</label>` : '<p>No lo usa ninguna nota.</p>'}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
+    d.alEnviar(async () => { const q = d.querySelector('#d-q'); await borraDiagrama(r, !!q && q.checked); pinta(true); if ($('#status').hidden) flash('Diagrama movido a la papelera.'); });
   }
   function xmlDe(t) { // texto del archivo → XML del diagrama
     if (!/<svg[\s>]/i.test(t.slice(0, 2000))) return t;
@@ -1035,7 +1087,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     // Cierre forzado («atrás» de Android): si queda algo sin guardar, se reabre y se guarda antes de quitarlo.
     d.addEventListener('close', async e => {
       if (e.target !== d) return; if (!cierre && listo) { d.showModal(); if (guardando) await guardando; if (await mira()) guardaD(true); else sale(); return; }
-      fin(); if (creada) creada(); if (actual && modo !== 'editar') pintaNota(); pintaPanel();
+      fin(); if (creada) creada(); pintaLista(); if (actual && modo !== 'editar') pintaNota(); pintaPanel();
     });
     const lib = libs || (/shape=mxgraph\.(mockup|bootstrap|ios|android)/.test(xml) ? LIBS.interfaz : LIBS.diagrama);
     f.src = 'drawio/index.html?' + new URLSearchParams({ embed: 1, proto: 'json', configure: 1, offline: 1, pwa: 0, stealth: 1, plugins: 0, spin: 1, lang: 'es', noSaveBtn: 1, saveAndExit: 0, noExitBtn: 1, ui: esMovil() ? 'simple' : 'kennedy', dark: matchMedia('(prefers-color-scheme:dark)').matches ? 1 : 0, libs: lib });

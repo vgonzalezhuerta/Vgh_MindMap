@@ -37,7 +37,7 @@ copia: haz tú copias de la carpeta.
   deshacer. Las imágenes que insertes o pegues se copian en `adjuntos/`.
 - **Diagramas e interfaces**: el botón **◇ Diagrama** abre draw.io dentro de la app. Se guardan en `adjuntos/` como
   `.drawio.svg`: una imagen normal que se ve en cualquier editor de Markdown y que sigue siendo editable. Para cambiarla,
-  púlsala al leer la nota. El editor es una copia incluida en `drawio/`, así que los diagramas tampoco salen de tu
+  púlsala al leer la nota. Con ⋯, sobre la imagen o en «Diagramas» de la lista, se renombra o se borra. El editor es una copia incluida en `drawio/`, así que los diagramas tampoco salen de tu
   dispositivo; funciona sin conexión después de abrirlo una vez.
 - **Imágenes y adjuntos** de la carpeta: `![[foto.png]]`, `[[documento.pdf]]`.
 - **Mapa de la nota**: sus relaciones hasta distancia 1, 2 o 3, con la lista de notas que la enlazan debajo.
