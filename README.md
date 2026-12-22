@@ -3,7 +3,7 @@
 App propia al estilo de Obsidian: documentas conceptos en archivos Markdown, los enlazas con `[[Nombre]]` y los ves
 como un **mapa de bolas**, uno por nota y otro global.
 
-**La app se publica aquí. Las notas viven en una carpeta tuya, nunca en este repositorio.** Si ya tienes una bóveda
+**La app se publica aquí. Las notas viven en una carpeta de tu dispositivo, nunca en este repositorio.** Si ya tienes una bóveda
 de Obsidian, puedes abrir esa misma carpeta.
 
 ## Publicar
@@ -13,18 +13,35 @@ de Obsidian, puedes abrir esa misma carpeta.
 
 ## Usar
 
-Ábrela en **Chrome o Edge** (escritorio o Android) y elige la carpeta de tus notas; puede ser una de Google Drive.
-La app la recuerda, se puede instalar y se abre sin conexión.
+Ábrela en **Chrome o Edge** (escritorio o Android) y elige la carpeta de tus notas.
+La app la recuerda y se abre sin conexión. Para instalarla, pulsa **Instalar** o usa «Instalar aplicación» en el menú
+del navegador.
+
+### Privacidad
+
+La app no envía nada: su política de seguridad (`Content-Security-Policy`) hace que el navegador bloquee cualquier
+conexión a servidores, también las imágenes de internet, que se muestran como enlace. De GitHub solo se descarga la
+propia app. Desactiva además el corrector y la traducción del navegador sobre tus notas.
+
+Lo que la app no puede evitar es que **otro programa** sincronice la carpeta. Elige una que no esté dentro de Drive,
+OneDrive, iCloud o Dropbox; en Windows y Mac, «Documentos» y «Escritorio» a menudo lo están. A cambio, sin nube no hay
+copia: haz tú copias de la carpeta.
+
+### Funciones
 
 - **Enlazar**: `[[Nota]]`, `[[Nota|otro texto]]`, `[[Nota#Sección]]`, `[[Carpeta/Nota]]` o `[texto](ruta/nota.md)`.
   Al escribir `[[` aparecen sugerencias. Se puede enlazar una nota que aún no existe: sale con borde discontinuo y se
   crea al pulsarla.
 - **Etiquetas**: `#etiqueta` en el texto o `tags:` en la cabecera. Buscar `#etiqueta` lista sus notas.
+- **Botones de formato** al editar: encabezados, negrita, cursiva, listas, tareas, tablas, citas, código, enlaces y
+  deshacer. Las imágenes que insertes o pegues se copian en `adjuntos/`.
 - **Imágenes y adjuntos** de la carpeta: `![[foto.png]]`, `[[documento.pdf]]`.
 - **Mapa de la nota**: sus relaciones hasta distancia 1, 2 o 3, con la lista de notas que la enlazan debajo.
 - **Mapa global**: todas las notas. El tamaño de la bola es su número de relaciones y el color, su carpeta (pulsa la
   leyenda para resaltar una). En el móvil, un toque resalta los vecinos y el segundo abre.
-- **Renombrar o mover** actualiza los enlaces de las demás notas. **Borrar** mueve la nota a `papelera/`.
+- **Repasar**: enseña el título de una nota, intentas recordarla y la destapas. Según cómo te haya ido, vuelve mañana o
+  más adelante. Las fechas se guardan en `repaso.json`, dentro de tu carpeta.
+- **Renombrar o mover** notas (✎) y carpetas (⋯ en la lista) actualiza los enlaces de las demás notas. **Borrar** mueve la nota a `papelera/`.
 
-Se guarda solo. Si una nota cambió en otro dispositivo mientras la editabas, se conserva lo del disco y tu versión queda
+Se guarda solo. Si una nota cambió fuera de la app mientras la editabas, se conserva lo del disco y tu versión queda
 al lado como «Nota (conflicto …).md».

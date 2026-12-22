@@ -5,10 +5,11 @@ Sin backend, sin build.
 
 ## Restricciones
 
-1. Se usa desde Chrome en Android sobre una carpeta de Google Drive, y desde escritorio.
+1. Se usa desde Chrome en Android sobre una carpeta local, y desde escritorio.
 2. Todo el HTML, CSS y JS va en `index.html`, sin dependencias externas. Debe funcionar sin conexión (`sw.js`).
 3. Las notas nunca se guardan en el repositorio. Son archivos `.md` normales y compatibles con Obsidian: no añadir
-   metadatos propios ni archivos de índice.
+   metadatos propios a las notas. El único archivo propio es `repaso.json`.
+   **Nada sale del dispositivo**: no relajar la `Content-Security-Policy` ni añadir peticiones a servidores.
 4. La carpeta se abre con File System Access API; el handle se recuerda en IndexedDB.
 5. Español en toda la interfaz, incluidos los errores.
 
@@ -19,7 +20,10 @@ Sin backend, sin build.
 - **Markdown** — `bloques()` y `linea()`. Todo el texto pasa por `esc()`; el HTML de las notas no se interpreta.
 - **Disco** — toda operación va por `enCola()`, en serie. No llamar a `enCola` desde dentro de la cola (se bloquea).
   `escribeNota()` detecta cambios externos comparando con `n.base`.
-- **Renombrar** — `renombra()` apunta el destino de cada enlace, cambia la ruta y reescribe los que ya no llevan ahí.
+- **Renombrar** — `renombra()` y `renombraCarpeta()` mueven en disco; `traslada()` apunta el destino de cada enlace,
+  cambia las rutas y reescribe los que ya no llevan ahí.
+- **Editor** — `BOTONES` y `formato()`; se inserta con `inserta()` para que funcione deshacer.
+- **Repaso** — `repasa()`; fechas en `repaso.json`, fusionadas por `u` (último repaso).
 - **Mapas** — `grafoTodo()` calcula nodos y aristas (con memoria por `sello`); `creaGrafo()` es el lienzo con las
   fuerzas y los gestos, usado por el mapa local y el global.
 - **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android.

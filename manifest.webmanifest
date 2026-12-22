@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "MindMap",
   "short_name": "MindMap",
   "description": "Notas Markdown enlazadas, con un mapa por nota y otro global.",
