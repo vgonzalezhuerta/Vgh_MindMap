@@ -37,7 +37,7 @@ copia: haz tú copias de la carpeta.
   deshacer. Las imágenes que insertes o pegues se copian en `adjuntos/`.
 - **Diagramas e interfaces**: el botón **◇ Diagrama** abre draw.io dentro de la app. Se guardan en `adjuntos/` como
   `.drawio.svg`: una imagen normal que se ve en cualquier editor de Markdown y que sigue siendo editable. Para cambiarla,
-  púlsala al leer la nota. Con ⋯, sobre la imagen o en «Diagramas» de la lista, se renombra o se borra. El editor es una copia incluida en `drawio/`, así que los diagramas tampoco salen de tu
+  púlsala al leer la nota. Con ⋯, sobre la imagen o en la lista, se renombra, se mueve o se borra. El editor es una copia incluida en `drawio/`, así que los diagramas tampoco salen de tu
   dispositivo; funciona sin conexión después de abrirlo una vez.
 - **Imágenes y adjuntos** de la carpeta: `![[foto.png]]`, `[[documento.pdf]]`.
 - **Mapa de la nota**: sus relaciones hasta distancia 1, 2 o 3, con la lista de notas que la enlazan debajo.
@@ -45,7 +45,11 @@ copia: haz tú copias de la carpeta.
   leyenda para resaltar una). En el móvil, un toque resalta los vecinos y el segundo abre.
 - **Repasar**: enseña el título de una nota, intentas recordarla y la destapas. Según cómo te haya ido, vuelve mañana o
   más adelante. Las fechas se guardan en `repaso.json`, dentro de tu carpeta.
-- **Renombrar o mover** notas (✎) y carpetas (⋯ en la lista) actualiza los enlaces de las demás notas. **Borrar** mueve la nota a `papelera/`.
+- **Filtros del mapa global**: ocultar carpetas, pedir o quitar etiquetas, un mínimo de relaciones y mostrar o no los
+  conceptos sin crear, las notas sueltas y las etiquetas.
+- **Mover**: arrastra notas, adjuntos o carpetas en la lista (en el móvil, mantén pulsado y arrastra) o usa ⋯.
+- **Renombrar o mover** notas, adjuntos y carpetas (⋯ en la lista) actualiza los enlaces de las demás notas. **Borrar** una nota, un
+  adjunto o una carpeta entera los mueve a `papelera/`, dentro de tu carpeta.
 
 Se guarda solo. Si una nota cambió fuera de la app mientras la editabas, se conserva lo del disco y tu versión queda
 al lado como «Nota (conflicto …).md».

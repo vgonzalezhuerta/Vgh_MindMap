@@ -1,5 +1,5 @@
 // Sube VERSION en cada cambio de la app: es el número que enseña la insignia de la cabecera.
-const VERSION = 'mindmap-v4';
+const VERSION = 'mindmap-v5';
 // Caché aparte para el editor de diagramas: es grande y solo cambia cuando se actualiza draw.io.
 const DRAWIO = 'mindmap-drawio-33.0.7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icono-fuente.svg', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png'];

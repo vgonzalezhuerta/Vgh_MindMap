@@ -103,6 +103,16 @@ dialog.ancho{width:min(720px,calc(100vw - 24px))}
 .leer img[data-diag]{background:#fff;max-height:80vh;padding:8px;cursor:pointer}.leer img[data-diag]:hover{outline:2px solid var(--accent)}
 .diag{position:relative;display:inline-block;max-width:100%}.diag>button{position:absolute;top:6px;right:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 10px;font-weight:700}.tarjeta .diag>button{display:none}
 .fd{display:flex;align-items:center}.fd .it{flex:1;min-width:0}.fd>button:last-child{border:0;background:none;color:var(--muted);padding:6px 10px;border-radius:6px;font-weight:700}.fd>button:last-child:hover{background:var(--bg)}
+#arbol{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#arbol.arrastra *{cursor:grabbing!important}#arbol.destino{box-shadow:inset 0 0 0 2px var(--accent)}#arbol details.destino{background:var(--accent-soft);border-radius:8px;box-shadow:inset 0 0 0 2px var(--accent)}
+#arbol .llevado{opacity:.4}
+#sombra{position:fixed;z-index:40;pointer-events:none;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:6px 10px;box-shadow:0 6px 18px #0005;max-width:260px;font-weight:600;font-size:.88rem}#sombra small{display:block;font-weight:400;color:var(--muted)}
+#filtros{position:absolute;top:10px;right:10px;bottom:10px;width:300px;max-width:calc(100% - 20px);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 22px #0004;overflow:auto;padding:12px;z-index:3}
+#filtros h3{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center}
+#filtros h3 button{border:0;background:none;color:var(--accent);font-size:.8rem;padding:2px 4px}
+#filtros .check{padding:3px 0}#filtros .check span{overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chips button{border:1px solid var(--line);background:none;border-radius:999px;padding:3px 10px;font-size:.84rem}
+.chips button[data-e="1"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.chips button[data-e="-1"]{border-color:var(--warn);color:var(--warn);text-decoration:line-through}
 #dg{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden}
 #dg[open]{display:flex;flex-direction:column}#dg .barra{flex-wrap:nowrap;padding:max(6px,env(safe-area-inset-top,0)) 10px 6px}#dg .tit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #dg .zona{flex:1;position:relative;min-height:0}#dg iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}#dg .cargando{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:var(--panel);color:var(--muted)}
@@ -144,6 +154,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   #pest button{flex:1;border:0;background:none;padding:11px 4px;font-weight:600;color:var(--muted);border-top:3px solid transparent}
   #pest button[aria-selected=true]{color:var(--fg);border-color:var(--accent)}
   #irglobal{display:none}
+  #filtros{top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:72%;border-radius:12px 12px 0 0}
   .it{padding:9px}
   #fmt{flex-wrap:nowrap;padding:6px 10px}#fmt button,#fmt select{padding:8px 11px;flex:none}#arbol summary button{padding:7px 14px}
   #nota .barra{gap:6px;padding:8px 10px;flex-wrap:nowrap}#nota .barra .tit{min-width:0}#nota .seg button{padding:6px 8px}#nota .barra .btn.ico{padding:5px 8px}
@@ -160,7 +171,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 <main id="inicio"></main>
 <div id="app" data-vista="lista" data-modo="leer" hidden>
   <section id="lista" aria-label="Notas">
-    <div class="cab"><input type="search" id="q" placeholder="Buscar texto o #etiqueta" aria-label="Buscar"><button class="btn primary ico" id="nueva" aria-label="Nueva nota" title="Nueva nota">+</button><button class="btn" id="repasar">Repasar</button></div>
+    <div class="cab"><input type="search" id="q" placeholder="Buscar texto o #etiqueta" aria-label="Buscar"><button class="btn primary ico" id="nueva" aria-label="Nueva nota" title="Nueva nota">+</button><button class="btn ico" id="nuevacar" aria-label="Nueva carpeta" title="Nueva carpeta">📁+</button><button class="btn" id="repasar">Repasar</button></div>
     <nav id="arbol"></nav>
   </section>
   <section id="nota" aria-label="Nota"></section>
@@ -171,9 +182,9 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   </aside>
   <section id="global" aria-label="Mapa global">
     <div class="barra"><input type="search" id="gq" placeholder="Resaltar en el mapa" aria-label="Resaltar en el mapa" style="flex:1;min-width:140px;width:auto">
-      <label class="check"><input type="checkbox" id="g-tags"> Etiquetas</label><label class="check"><input type="checkbox" id="g-fant"> Sin crear</label><label class="check"><input type="checkbox" id="g-sueltas"> Sueltas</label>
+      <button class="btn ico" id="g-fil" aria-expanded="false" aria-controls="filtros">Filtros</button>
       <button class="btn ico" id="g-enc">Encuadrar</button></div>
-    <div class="lienzo"><canvas id="cv-global" role="img" aria-label="Mapa global de notas; todas están también en la lista de notas"></canvas><div class="vacio" id="g-vacio" hidden></div><div id="ficha" hidden></div></div>
+    <div class="lienzo"><canvas id="cv-global" role="img" aria-label="Mapa global de notas; todas están también en la lista de notas"></canvas><div class="vacio" id="g-vacio" hidden></div><div id="ficha" hidden></div><div id="filtros" role="group" aria-label="Filtros del mapa" hidden></div></div>
     <div class="ley" id="ley"></div>
   </section>
 </div>
@@ -196,12 +207,17 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const esMovil = () => matchMedia('(max-width:899px)').matches;
   let relojAviso = 0;
   function setStatus(m, err) { const s = $('#status'); clearTimeout(relojAviso); s.hidden = !m; s.className = err ? 'err' : ''; s.innerHTML = m ? `<span>${esc(m)}</span><button class="btn ico" aria-label="Cerrar aviso">✕</button>` : ''; if (m) s.lastChild.onclick = () => setStatus(''); }
-  function flash(m) { setStatus(m); relojAviso = setTimeout(() => setStatus(''), 4000); }
+  function flash(m, deshacer) {
+    setStatus(m); relojAviso = setTimeout(() => setStatus(''), deshacer ? 8000 : 4000); if (!deshacer) return;
+    const b = document.createElement('button'); b.className = 'btn ico'; b.textContent = 'Deshacer'; b.onclick = () => { setStatus(''); deshacer(); }; $('#status').lastChild.before(b);
+  }
+  const hayError = () => !$('#status').hidden && $('#status').classList.contains('err');
   function setSync(m, err) { $('#sync').textContent = m; $('#sync').classList.toggle('err', !!err); }
 
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
+  let dirs = new Set(); // carpetas que existen en el disco, también las vacías
   let actual = null, vista = 'lista', modo = 'leer', sello = 0;
   const PAPELERA = 'papelera', ADJUNTOS = 'adjuntos', REPASO = 'repaso.json';
   let repaso = {}; // ruta → {u: día del último repaso, p: día del próximo, d: intervalo en días}
@@ -264,9 +280,9 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     for (const r of adjuntos.keys()) { const b = clave(base(r)); if (!adjNombre.has(b)) adjNombre.set(b, r); }
     sello++;
   }
-  function une(carpeta, rel) { // resuelve ./ y ../
+  function une(carpeta, rel, estricto) { // resuelve ./ y ../; en estricto, salirse de la carpeta principal no vale
     const p = rel.startsWith('/') || !carpeta ? [] : carpeta.split('/');
-    for (const x of rel.split('/')) { if (x === '..') p.pop(); else if (x && x !== '.') p.push(x); }
+    for (const x of rel.split('/')) { if (x === '..') { if (estricto && !p.length) return '\u0000'; p.pop(); } else if (x && x !== '.') p.push(x); }
     return p.join('/');
   }
   function resuelve(l, desde) {
@@ -407,21 +423,21 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     finally { eligiendo = false; }
   }
   async function recorre() { // rutas de la carpeta → handles
-    const md = [], adj = new Map();
+    const md = [], adj = new Map(), cs = new Set();
     async function dir(d, pre) {
       const subs = [];
       for await (const [n, h] of d.entries()) {
         if (n.startsWith('.') || (!pre && (clave(n) === PAPELERA || n === REPASO))) continue;
-        if (h.kind === 'directory') subs.push(dir(h, pre + n + '/')); else if (/\.md$/i.test(n)) md.push([pre + n, h]); else if (EXT_ADJ.test(n)) adj.set(pre + n, h);
+        if (h.kind === 'directory') { cs.add(pre + n); subs.push(dir(h, pre + n + '/')); } else if (/\.md$/i.test(n)) md.push([pre + n, h]); else if (EXT_ADJ.test(n)) adj.set(pre + n, h);
       }
       await Promise.all(subs);
     }
-    await dir(root, ''); return { md, adj };
+    await dir(root, ''); return { md, adj, cs };
   }
   const plano = t => t.replace(/\r\n?/g, '\n');
   // Lee la carpeta entera la primera vez; después, solo los archivos cuya fecha ha cambiado.
   async function carga() {
-    const antes = new Set(notas.values()), { md, adj } = await recorre(); let cambios = 0, i = 0, hechas = 0; const fallos = [];
+    const antes = new Set(notas.values()), { md, adj, cs } = await recorre(); let cambios = 0, i = 0, hechas = 0; const fallos = [];
     const vistas = new Set();
     async function obrero() {
       while (i < md.length) {
@@ -440,13 +456,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     await Promise.all(Array.from({ length: 8 }, obrero));
     for (const n of antes) if (!vistas.has(n.ruta) && !n.sucio && n.mod) { notas.delete(n.ruta); n.borrada = true; cambios++; if (n === actual) actual = null; }
     if (adj.size !== adjuntos.size || [...adj.keys()].some(k => !adjuntos.has(k))) cambios++;
+    if (cs.size !== dirs.size || [...cs].some(c => !dirs.has(c))) cambios++; dirs = cs;
     adjuntos = adj; indexa(); await leeRepaso();
     if (fallos.length) setStatus(`No se pudieron leer ${fallos.length} notas: ${fallos.slice(0, 3).join(', ')}${fallos.length > 3 ? '…' : ''}`, true);
     return cambios;
   }
   let ultimaLectura = 0;
   async function abre(h) {
-    root = h; notas = new Map(); adjuntos = new Map(); repaso = {}; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
+    root = h; notas = new Map(); adjuntos = new Map(); repaso = {}; dirs = new Set(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
     gGlobal.olvida(); gLocal.olvida();
     setSync('Leyendo…'); setStatus('');
     try { await enCola(carga); } catch (e) { root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; }
@@ -511,7 +528,8 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const dir = p.slice(0, -1).join('/'), igual = dir && carpetas().find(c => clave(c) === clave(dir));
     return (dir ? (igual || dir) + '/' : '') + p[p.length - 1] + '.md';
   }
-  const carpetas = () => { const s = new Set(); for (const n of notas.values()) { let c = carpetaDe(n.ruta); while (c) { s.add(c); c = carpetaDe(c); } } return [...s].sort(orden); };
+  const conPadres = c => { const r = []; while (c) { r.push(c); c = carpetaDe(c); } return r; };
+  const carpetas = () => [...new Set([...dirs, ...[...notas.keys(), ...adjuntos.keys()].flatMap(r => conPadres(carpetaDe(r)))])].sort(orden);
   function crea(ruta) {
     if (porClave.has(clave(sinMd(ruta)))) throw new Error('Ya hay una nota con ese nombre.');
     const n = { ruta, txt: '', base: '', mod: 0, crlf: false, sucio: true }; analiza(n); notas.set(ruta, n); indexa(); guarda(n); return n;
@@ -519,8 +537,9 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   // Cambia rutas en memoria (`a`: ruta vieja → nueva) y reescribe los enlaces que dejarían de llevar al mismo sitio.
   // Es síncrono a propósito: así no se cuela una pulsación del editor entre medias. Devuelve las notas tocadas.
   function traslada(a) {
+    for (const r of a.values()) conPadres(carpetaDe(r)).forEach(c => dirs.add(c));
     const lleva = (l, x) => resuelve(l, x) || (esAdjunto(l) ? resuelveAdj(l.destino, x) : null), ruta = d => typeof d === 'string' ? d : d.ruta;
-    const exacto = (l, x, r) => clave(une(carpetaDe(x.ruta), sinMd(l.destino))) === clave(sinMd(r));
+    const exacto = (l, x, r) => clave(une(carpetaDe(x.ruta), sinMd(l.destino), true)) === clave(sinMd(r));
     const previo = [...notas.values()].map(x => [x, x.links.map(l => { const d = lleva(l, x); return d && { d, vieja: ruta(d), ex: l.tipo === 'md' && exacto(l, x, ruta(d)) }; })]);
     for (const n of [...notas.values()]) if (a.has(n.ruta)) { notas.delete(n.ruta); n.ruta = a.get(n.ruta); }
     notas = new Map(previo.map(([x]) => [x.ruta, x]));
@@ -587,6 +606,8 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       else try { l = await copiaCarpeta(de, a); } catch (e) { try { await borraCarpeta(a); } catch (_) { } throw new Error('No se pudo mover: ' + e.message + '. La carpeta original sigue intacta.'); }
       const m = new Map(l.map(([x]) => [de + '/' + x, a + '/' + x]));
       for (const [x, h, g] of l) { const n = notas.get(de + '/' + x); if (n) n.mod = g.lastModified; if (adjuntos.has(de + '/' + x)) adjuntos.set(de + '/' + x, h); }
+      const otro = c => c === de || c.startsWith(de + '/') ? a + c.slice(de.length) : c;
+      dirs = new Set([...dirs].map(otro).concat(conPadres(a))); const fi = leeFiltros(); fi.fuera = fi.fuera.map(otro); guardaFiltros();
       const k = traslada(m); if (!mayus) try { await borraCarpeta(de); } catch (e) { setStatus(`Carpeta copiada con el nombre nuevo, pero no se pudo borrar «${de}»: ${e.message}. Bórrala a mano.`, true); }
       return guardaTocadas(k);
     });
@@ -616,10 +637,83 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const d = dialogo(`<h2>Renombrar o mover</h2>${campoRuta(sinMd(n.ruta))}<p class="hint" style="margin-top:8px">Los enlaces de las demás notas se actualizan solos.</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`);
     d.alEnviar(async () => { const k = await renombra(n, rutaValida(d.querySelector('#d-r').value)); history.replaceState(estado(), ''); pinta(true); if ($('#status').hidden) flash(k ? `Renombrada; enlaces actualizados en ${k} ${k === 1 ? 'nota' : 'notas'}.` : 'Renombrada.'); });
   }
-  function menuCarpeta(c) {
-    const d = dialogo(`<h2>${esc(c)}</h2><div class="menu"><button type="button" class="btn" data-k="nota">Nueva nota aquí</button><button type="button" class="btn" data-k="ren">Renombrar o mover carpeta</button><button type="button" class="btn" data-k="rep">Repasar esta carpeta</button></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button></div>`);
-    d.querySelector('.menu').onclick = e => { const k = e.target.dataset.k; if (!k) return; d.close(); if (k === 'nota') pideNueva(c + '/'); else if (k === 'ren') pideRenombrarCarpeta(c); else repasa(c); };
+  function menu(titulo, ops) { // ops: [texto, acción, peligro]
+    const d = dialogo(`<h2>${esc(titulo)}</h2><div class="menu">${ops.map((o, i) => `<button type="button" class="btn${o[2] ? ' danger' : ''}" data-k="${o[3] || i}">${o[0]}</button>`).join('')}</div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button></div>`);
+    d.querySelectorAll('.menu button').forEach((b, i) => b.onclick = () => { d.close(); ops[i][1](); });
   }
+  function menuCarpeta(c) {
+    menu(c, [['Nueva nota aquí', () => pideNueva(c + '/'), 0, 'nota'], ['Nueva carpeta dentro', () => pideCarpeta(c + '/'), 0, 'dentro'], ['Renombrar', () => pideRenombrarCarpeta(c), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'c', r: c }), 0, 'mov'], ['Repasar esta carpeta', () => repasa(c), 0, 'rep'],
+['Borrar carpeta', () => pideBorrarCarpeta(c), 1, 'bor']]);
+  }
+  function borraCarpetaEntera(c) {
+    return enCola(async () => {
+      const dentro = r => r.startsWith(c + '/'); for (const n of [...notas.values()]) if (dentro(n.ruta)) await escribeNota(n);
+      const pap = `${PAPELERA}/${base(c)} (${marcaHora()})`, l = await copiaCarpeta(c, pap); await borraCarpeta(c); if (!l.length) await borraCarpeta(pap).catch(() => { });
+      for (const n of [...notas.values()]) if (dentro(n.ruta)) { n.borrada = true; n.sucio = false; notas.delete(n.ruta); if (n === actual) actual = null; }
+      for (const r of [...adjuntos.keys()]) if (dentro(r)) { adjuntos.delete(r); const u = urls.get(r); if (u) URL.revokeObjectURL(u.url); urls.delete(r); }
+      dirs = new Set([...dirs].filter(x => x !== c && !dentro(x))); const f = leeFiltros(); f.fuera = f.fuera.filter(x => x !== c && !dentro(x)); guardaFiltros(); indexa(); await guardaRepaso();
+    });
+  }
+  function pideBorrarCarpeta(c) {
+    const dentro = r => r.startsWith(c + '/'), nn = [...notas.keys()].filter(dentro).length, na = [...adjuntos.keys()].filter(dentro).length, cuantos = (k, u, v) => `${k} ${k === 1 ? u : v}`;
+    const fuera = [...notas.values()].filter(x => !dentro(x.ruta) && x.links.some(l => { const d = resuelve(l, x), r = d ? d.ruta : esAdjunto(l) ? resuelveAdj(l.destino, x) : null; return r && dentro(r); })).length;
+    const d = dialogo(`<h2>¿Borrar la carpeta «${esc(c)}»?</h2><p>${nn || na ? `Se moverá entera a <code>papelera</code>, con ${[nn && cuantos(nn, 'nota', 'notas'), na && cuantos(na, 'adjunto', 'adjuntos')].filter(Boolean).join(' y ')}.` : 'Está vacía.'}</p>${fuera ? `<p>${fuera === 1 ? '1 nota de fuera enlaza' : fuera + ' notas de fuera enlazan'} con su contenido; esos enlaces quedarán sin destino.</p>` : ''}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
+    d.alEnviar(async () => { const h = actual; await borraCarpetaEntera(c); if (h && !actual) ve({ vista: vista === 'global' ? 'global' : 'lista', ruta: null }, true); else pinta(true); if (!hayError()) flash(nn || na ? 'Carpeta movida a la papelera.' : 'Carpeta borrada.'); });
+  }
+  function menuNota(n) { menu(nombre(n), [['Abrir', () => ve({ vista: 'nota', ruta: n.ruta })], ['Renombrar', () => pideRenombrar(n), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'n', r: n.ruta }), 0, 'mov'], ['Borrar', () => pideBorrar(n), 1, 'bor']]); }
+  function pideCarpeta(v) {
+    const d = dialogo(`<h2>Nueva carpeta</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(v || '')}" autocomplete="off"><span class="hint">Para crearla dentro de otra: Otra/Nombre</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Crear</button></div>`);
+    const i = d.querySelector('#d-r'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+    d.alEnviar(async () => { if (/\/\s*$/.test(i.value)) throw new Error('Escribe un nombre.'); const c = sinMd(rutaValida(i.value)); if (clave(c) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.'); if (carpetas().some(x => clave(x) === clave(c))) throw new Error('Ya hay una carpeta con ese nombre.'); await enCola(() => carpeta(c, true)); conPadres(c).forEach(x => dirs.add(x)); pintaLista(); });
+  }
+
+  /* ---------- mover ---------- */
+  // q: {t: 'n' nota | 'a' adjunto | 'c' carpeta, r: ruta}
+  const cabeEn = (q, dest) => dest !== carpetaDe(q.r) && !(q.t === 'c' && (dest === q.r || dest.startsWith(q.r + '/')));
+  async function mueve(q, dest, volviendo) {
+    if (!cabeEn(q, dest)) return; const nueva = (dest ? dest + '/' : '') + base(q.r), nom = q.t === 'n' ? sinMd(base(q.r)) : q.t === 'a' ? nomAdj(q.r) : base(q.r);
+    try {
+      if (hayError()) setStatus(''); if (q.t === 'n') await renombra(notas.get(q.r), nueva); else if (q.t === 'a') await renombraAdj(q.r, nueva); else await renombraCarpeta(q.r, nueva);
+      if (actual) ls('ultima', actual.ruta); history.replaceState(estado(), ''); pinta(true);
+      if (!hayError()) flash(volviendo ? `«${nom}» ha vuelto a su sitio.` : `«${nom}» movido a ${dest ? '«' + dest + '»' : 'la carpeta principal'}.`, volviendo ? null : () => mueve({ t: q.t, r: nueva }, carpetaDe(q.r), true));
+    } catch (e) { setStatus(`No se pudo mover «${nom}»: ${e.message}`, true); }
+  }
+  function pideMover(q) {
+    const l = ['', ...carpetas()].filter(c => cabeEn(q, c)); if (!l.length) return setStatus('No hay otra carpeta a la que moverlo. Crea una con 📁+.', true);
+    menu(`Mover «${q.t === 'c' ? base(q.r) : q.t === 'n' ? sinMd(base(q.r)) : nomAdj(q.r)}» a…`, l.map(c => [c ? '📁 ' + esc(c) : 'Carpeta principal', () => mueve(q, c), 0, 'c:' + esc(c)]));
+  }
+  // Arrastrar en la lista: con ratón, al mover; con el dedo, tras mantener pulsado (así se puede seguir desplazando la lista).
+  (function () {
+    const ar = $('#arbol'); let a = null, sinClic = false;
+    const limpia = () => { ar.classList.remove('destino'); ar.querySelectorAll('.destino').forEach(x => x.classList.remove('destino')); };
+    function activa() { a.activo = true; a.el.classList.add('llevado'); ar.classList.add('arrastra'); a.som = document.createElement('div'); a.som.id = 'sombra'; document.body.append(a.som); if (a.tactil && navigator.vibrate) navigator.vibrate(20); mira(); a.raf = requestAnimationFrame(rueda); }
+    function mira() {
+      const e = document.elementFromPoint(a.x, a.y), d = e && e.closest('#arbol details'), dentro = e && e.closest('#arbol'), c = d ? d.dataset.c : dentro ? '' : null; limpia();
+      a.dest = c !== null && cabeEn(a.q, c) ? c : null; if (a.dest !== null) (d || ar).classList.add('destino');
+      a.som.innerHTML = `${esc(a.nom)}<small>${a.dest === null ? 'Suéltalo en una carpeta' : '→ ' + esc(a.dest || 'Carpeta principal')}</small>`; a.som.style.left = Math.min(a.x + 12, innerWidth - a.som.offsetWidth - 6) + 'px'; a.som.style.top = Math.min(a.y + (a.tactil ? -60 : 14), innerHeight - a.som.offsetHeight - 6) + 'px';
+      if (a.sobre !== d) { a.sobre = d; clearTimeout(a.abre); if (d && !d.open) a.abre = setTimeout(() => { d.open = true; }, 700); }
+    }
+    function rueda() { if (!a || !a.activo) return; const r = ar.getBoundingClientRect(), v = a.y < r.top + 36 ? -7 : a.y > r.bottom - 36 ? 7 : 0; if (v) { ar.scrollTop += v; mira(); } a.raf = requestAnimationFrame(rueda); }
+    function fin(suelta) {
+      if (!a) return; const x = a; a = null; clearTimeout(x.reloj); clearTimeout(x.abre); if (!x.activo) return; cancelAnimationFrame(x.raf); x.som.remove(); x.el.classList.remove('llevado'); ar.classList.remove('arrastra'); limpia();
+      sinClic = true; setTimeout(() => { sinClic = false; }, 60); if (suelta && x.dest !== null) mueve(x.q, x.dest);
+    }
+    ar.addEventListener('pointerdown', e => {
+      if (e.button || a || !e.isPrimary || e.target.closest('[data-menu],[data-nm],[data-dgm]')) return; const el = e.target.closest('[data-r],[data-dg],summary'); if (!el) return;
+      const q = el.dataset.r ? { t: 'n', r: el.dataset.r } : el.dataset.dg ? { t: 'a', r: el.dataset.dg } : { t: 'c', r: el.parentNode.dataset.c };
+      a = { q, el, nom: q.t === 'n' ? sinMd(base(q.r)) : q.t === 'a' ? nomAdj(q.r) : base(q.r), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, id: e.pointerId, tactil: e.pointerType !== 'mouse', activo: false, dest: null };
+      if (a.tactil) a.reloj = setTimeout(() => { if (a && !a.activo) activa(); }, 420);
+    });
+    addEventListener('pointermove', e => {
+      if (!a || e.pointerId !== a.id) return; a.x = e.clientX; a.y = e.clientY;
+      if (!a.activo) { if (Math.hypot(a.x - a.x0, a.y - a.y0) < 7) return; if (a.tactil) return fin(false); activa(); } mira();
+    });
+    addEventListener('pointerup', e => { if (a && e.pointerId === a.id) fin(true); }); addEventListener('pointercancel', e => { if (a && e.pointerId === a.id) fin(false); });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && a && a.activo) fin(false); });
+    ar.addEventListener('touchmove', e => { if (a && a.activo) e.preventDefault(); }, { passive: false });
+    ar.addEventListener('contextmenu', e => { if (a) e.preventDefault(); });
+    addEventListener('click', e => { if (sinClic) { sinClic = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  })();
   function pideRenombrarCarpeta(c) {
     const d = dialogo(`<h2>Renombrar o mover carpeta</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(c)}" autocomplete="off"><span class="hint">Para meterla dentro de otra: Otra/Nombre. Los enlaces se actualizan solos.</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`);
     d.alEnviar(async () => { const a = d.querySelector('#d-r').value.trim().replace(/\/+$/, ''); await renombraCarpeta(c, sinMd(rutaValida(a))); if (actual) ls('ultima', actual.ruta); history.replaceState(estado(), ''); pinta(true); if ($('#status').hidden) flash('Carpeta renombrada.'); });
@@ -662,7 +756,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function pideBorrar(n) {
     const k = entrantes(n).length;
     const d = dialogo(`<h2>¿Borrar «${esc(nombre(n))}»?</h2><p>Se moverá a la carpeta <code>papelera</code>.${k ? ` La enlazan ${k} ${k === 1 ? 'nota' : 'notas'}; esos enlaces quedarán como «sin crear».` : ''}</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
-    d.alEnviar(async () => { await borra(n); ve({ vista: 'lista', ruta: null }, true); });
+    d.alEnviar(async () => { const era = n === actual; await borra(n); if (era) ve({ vista: 'lista', ruta: null }, true); else pinta(true); });
   }
   $('#ajustes').onclick = () => {
     const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${notas.size} notas y ${g.aristas.filter(a => a.tipo !== 'tag').length} relaciones. Las notas borradas están en <code>papelera/</code>.</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar de carpeta</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
@@ -842,7 +936,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   window.addEventListener('popstate', e => { if (root && e.state && e.state.mm) { document.querySelectorAll('dialog').forEach(d => d.close()); aplica(e.state); } });
   $('#pest').querySelectorAll('button').forEach(b => b.onclick = () => ve({ vista: b.dataset.v }));
   $('#irglobal').onclick = () => ve({ vista: vista === 'global' ? 'nota' : 'global' });
-  $('#nueva').onclick = () => pideNueva();
+  $('#nueva').onclick = () => pideNueva(); $('#nuevacar').onclick = () => pideCarpeta();
   $('#q').oninput = () => pintaLista();
 
   /* ---------- pintar ---------- */
@@ -856,30 +950,35 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const item = (n, extra) => `<button class="it" data-r="${esc(n.ruta)}" aria-current="${n === actual}">${esc(nombre(n))}${extra ? `<small>${extra}</small>` : ''}</button>`;
   function pintaLista() {
     const q = $('#q').value.trim(), ar = $('#arbol'), y = ar.scrollTop, todas = [...notas.values()].sort((a, b) => orden(nombre(a), nombre(b)));
-    if (!todas.length) ar.innerHTML = '<p class="hint" style="padding:10px">Esta carpeta no tiene notas todavía. Pulsa <b>+</b> para crear la primera y enlaza conceptos escribiendo <code>[[Nombre]]</code>.</p>';
+    if (!todas.length && !adjuntos.size && !dirs.size) ar.innerHTML = '<p class="hint" style="padding:10px">Esta carpeta no tiene notas todavía. Pulsa <b>+</b> para crear la primera y enlaza conceptos escribiendo <code>[[Nombre]]</code>.</p>';
     else if (q) {
       let r;
       if (q.startsWith('#') && q.length > 1) { const t = clave(q.slice(1)); r = todas.filter(n => n.tags.some(x => clave(x) === t || clave(x).startsWith(t + '/'))).map(n => item(n, esc(carpetaDe(n.ruta)))); }
       else {
         const k = norm(q), a = [], b = [];
         for (const n of todas) { if (norm(sinMd(n.ruta)).includes(k)) a.push(item(n, esc(carpetaDe(n.ruta)))); else if (norm(n.txt).includes(k)) { const l = n.txt.split('\n').find(l => norm(l).includes(k)) || '', i = Math.max(0, norm(l).indexOf(k) - 30); b.push(item(n, esc((i ? '…' : '') + l.slice(i, i + 110)))); } }
-        r = a.concat(b, diagramas().filter(x => norm(nomDiag(x)).includes(k)).map(itemDiag));
+        r = a.concat(b, [...adjuntos.keys()].filter(x => norm(nomAdj(x)).includes(k)).sort(orden).map(itemAdj));
       }
       ar.innerHTML = `<p class="hint" style="margin:4px 9px">${r.length} ${r.length === 1 ? 'resultado' : 'resultados'}</p>` + r.slice(0, 300).join('');
     } else {
-      const pleg = new Set(lsJson('plegadas', [])), nodo = c => ({ c, notas: [], sub: new Map(), n: 0 }), raiz = nodo('');
-      for (const n of todas) { let d = raiz; for (const x of carpetaDe(n.ruta).split('/').filter(Boolean)) { if (!d.sub.has(x)) d.sub.set(x, nodo(d.c ? d.c + '/' + x : x)); d = d.sub.get(x); d.n++; } d.notas.push(n); }
-      const dibuja = d => [...d.sub].sort((a, b) => orden(a[0], b[0])).map(([x, h]) => `<details data-c="${esc(h.c)}"${pleg.has(h.c) ? '' : ' open'}><summary><i style="background:var(${colorGrupo(h.c.split('/')[0])})"></i><span>${esc(x)} · ${h.n}</span><button data-menu="${esc(h.c)}" aria-label="Opciones de la carpeta ${esc(x)}" title="Renombrar y más">⋯</button></summary><div>${dibuja(h)}</div></details>`).join('') + d.notas.map(n => item(n)).join('');
-      const dg = diagramas();
-      ar.innerHTML = dibuja(raiz) + (dg.length ? `<details data-c="/diagramas"${pleg.has('/diagramas') ? '' : ' open'}><summary><span>Diagramas · ${dg.length}</span></summary><div>${dg.map(itemDiag).join('')}</div></details>` : '');
-      ar.querySelectorAll('details').forEach(d => d.ontoggle = () => { const s = new Set(lsJson('plegadas', [])); d.open ? s.delete(d.dataset.c) : s.add(d.dataset.c); ls('plegadas', JSON.stringify([...s])); });
+      // Las carpetas sin notas (adjuntos/) salen plegadas; lo que se abra o cierre a mano se recuerda.
+      const est = lsJson('carpetas', {}), nodo = c => ({ c, notas: [], adj: [], sub: new Map(), n: 0, conNotas: false }), raiz = nodo('');
+      const baja = c => { let d = raiz; const pasa = [d]; for (const x of c.split('/').filter(Boolean)) { if (!d.sub.has(x)) d.sub.set(x, nodo(d.c ? d.c + '/' + x : x)); d = d.sub.get(x); pasa.push(d); } return pasa; };
+      carpetas().forEach(baja); const abierta = h => Object.hasOwn(est, h.c) ? est[h.c] : h.conNotas || !h.n;
+      for (const n of todas) { const p = baja(carpetaDe(n.ruta)); p.forEach(d => { d.n++; d.conNotas = true; }); p[p.length - 1].notas.push(n); }
+      for (const r of [...adjuntos.keys()].sort((a, b) => orden(nomAdj(a), nomAdj(b)))) { const p = baja(carpetaDe(r)); p.forEach(d => d.n++); p[p.length - 1].adj.push(r); }
+      const fila = n => `<div class="fd">${item(n)}<button data-nm="${esc(n.ruta)}" aria-label="Opciones de ${esc(nombre(n))}" title="Renombrar, mover o borrar">⋯</button></div>`;
+      const dibuja = d => [...d.sub].sort((a, b) => orden(a[0], b[0])).map(([x, h]) => `<details data-c="${esc(h.c)}"${abierta(h) ? ' open' : ''}><summary><i style="background:var(${h.conNotas ? colorGrupo(h.c.split('/')[0]) : '--cx'})"></i><span>${esc(x)} · ${h.n}</span><button data-menu="${esc(h.c)}" aria-label="Opciones de la carpeta ${esc(x)}" title="Renombrar y más">⋯</button></summary><div>${dibuja(h)}</div></details>`).join('') + d.notas.map(fila).join('') + d.adj.map(itemAdj).join('');
+      ar.innerHTML = dibuja(raiz);
+      ar.querySelectorAll('details').forEach(d => { let era = d.open; d.ontoggle = () => { if (d.open === era) return; era = d.open; const s = lsJson('carpetas', {}); s[d.dataset.c] = d.open; ls('carpetas', JSON.stringify(s)); }; });
     }
     ar.scrollTop = y; const p = pendientes().length; $('#repasar').textContent = p ? 'Repasar · ' + p : 'Repasar';
   }
   document.addEventListener('click', e => {
     const mc = e.target.closest('[data-menu]'); if (mc) { e.preventDefault(); return menuCarpeta(mc.dataset.menu); }
-    const dm = e.target.closest('[data-dgm]'); if (dm) return menuDiagrama(dm.dataset.dgm);
-    const dg = e.target.closest('[data-dg]'); if (dg) return editaDiagrama(dg.dataset.dg);
+    const dm = e.target.closest('[data-dgm]'); if (dm) return menuAdj(dm.dataset.dgm);
+    const nm = e.target.closest('[data-nm]'); if (nm) return menuNota(notas.get(nm.dataset.nm));
+    const dg = e.target.closest('[data-dg]'); if (dg) return abreAdj(dg.dataset.dg);
     const r = e.target.closest('[data-r]'); if (r) return ve({ vista: 'nota', ruta: r.dataset.r });
     const t = e.target.closest('[data-tag]'); if (t) return buscaTag(t.dataset.tag);
     const c = e.target.closest('[data-crear]'); if (c) return pideNueva(c.dataset.crear);
@@ -908,8 +1007,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   async function clicLectura(e) {
     const g = e.target.closest('[data-diag]'); if (g) return editaDiagrama(g.dataset.adj);
     const a = e.target.closest('a'); if (!a || a.getAttribute('href') !== '#') return; e.preventDefault();
-    if (a.dataset.abre && ES_DIAG.test(a.dataset.abre)) return editaDiagrama(a.dataset.abre);
-    if (a.dataset.abre) { try { const u = await urlAdj(a.dataset.abre), x = document.createElement('a'); x.href = u; if (/\.(svg|html?)$/i.test(a.dataset.abre)) x.download = base(a.dataset.abre); else x.target = '_blank'; x.click(); } catch (er) { setStatus('No se pudo abrir el adjunto: ' + er.message, true); } return; }
+    if (a.dataset.abre) return abreAdj(a.dataset.abre);
     const l = { tipo: a.dataset.tipo, destino: a.dataset.d }, n = l.destino ? resuelve(l, actual) : actual;
     if (!n) return pideNueva(rutaFantasma(l, actual));
     if (n !== actual) ve({ vista: 'nota', ruta: n.ruta });
@@ -982,23 +1080,28 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       return () => editaDiagrama(r, LIBS[tipo], () => { if ($('#txt') !== t) return setStatus(`El diagrama está en «${r}», pero la nota ya no estaba abierta para insertarlo.`, true); t.focus(); t.setSelectionRange(a, b); bloque(t, `![[${destinoAdj(r, n)}]]`); });
     });
   }
-  const diagramas = () => [...adjuntos.keys()].filter(r => ES_DIAG.test(r)).sort((a, b) => orden(nomDiag(a), nomDiag(b)));
+  const extAdj = r => (ES_DIAG.exec(r) || /\.[^./]+$/.exec(r) || [''])[0], nomAdj = r => ES_DIAG.test(r) ? nomDiag(r) : base(r);
+  const ES_IMG = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i, icoAdj = r => ES_DIAG.test(r) ? '◇' : ES_IMG.test(r) ? '🖼' : '📎';
   const lleva = (l, x, r) => esAdjunto(l) && !resuelve(l, x) && resuelveAdj(l.destino, x) === r;
   const usos = r => [...notas.values()].filter(x => x.links.some(l => lleva(l, x, r)));
-  const itemDiag = r => `<div class="fd"><button class="it" data-dg="${esc(r)}">◇ ${esc(nomDiag(r))}</button><button data-dgm="${esc(r)}" aria-label="Opciones del diagrama ${esc(nomDiag(r))}" title="Renombrar o borrar">⋯</button></div>`;
-  function renombraDiagrama(r, nuevo) {
+  const itemAdj = r => `<div class="fd"><button class="it" data-dg="${esc(r)}">${icoAdj(r)} ${esc(nomAdj(r))}</button><button data-dgm="${esc(r)}" aria-label="Opciones de ${esc(nomAdj(r))}" title="Renombrar, mover o borrar">⋯</button></div>`;
+  async function abreAdj(r) {
+    if (ES_DIAG.test(r)) return editaDiagrama(r);
+    try { const u = await urlAdj(r), x = document.createElement('a'); x.href = u; if (/\.(svg|html?)$/i.test(r)) x.download = base(r); else x.target = '_blank'; x.click(); } catch (er) { setStatus('No se pudo abrir el archivo: ' + er.message, true); }
+  }
+  function renombraAdj(r, nuevo) {
     return enCola(async () => {
-      if (nuevo === r) return 0; const mayus = clave(nuevo) === clave(r), ya = () => { throw new Error('Ya hay un diagrama con ese nombre.'); };
+      if (nuevo === r) return 0; const mayus = clave(nuevo) === clave(r), ya = () => { throw new Error('Ya hay un archivo con ese nombre.'); };
       if (!mayus && ([...adjuntos.keys()].some(k => clave(k) === clave(nuevo)) || await leeSiHay(nuevo))) ya();
       const datos = await (await lee(r)).arrayBuffer(); let tmp;
-      if (mayus) { tmp = `${PAPELERA}/${nomDiag(r)} (${marcaHora()})${ES_DIAG.exec(r)[0]}`; await escribe(tmp, datos); await borraArchivo(r); }
+      if (mayus) { tmp = `${PAPELERA}/${base(r).slice(0, -extAdj(r).length)} (${marcaHora()})${extAdj(r)}`; await escribe(tmp, datos); await borraArchivo(r); }
       await escribe(nuevo, datos); await borraArchivo(tmp || r);
       const [d, x] = await dirDe(nuevo); adjuntos.set(r, await d.getFileHandle(x)); return guardaTocadas(traslada(new Map([[r, nuevo]])));
     });
   }
-  function borraDiagrama(r, quita) {
+  function borraAdj(r, quita) {
     return enCola(async () => {
-      const f = await leeSiHay(r); if (f) { await escribe(`${PAPELERA}/${nomDiag(r)} (${marcaHora()})${ES_DIAG.exec(r)[0]}`, await f.arrayBuffer()); await borraArchivo(r); }
+      const f = await leeSiHay(r); if (f) { await escribe(`${PAPELERA}/${base(r).slice(0, -extAdj(r).length)} (${marcaHora()})${extAdj(r)}`, await f.arrayBuffer()); await borraArchivo(r); }
       const tocadas = [];
       if (quita) for (const x of usos(r)) { // solo las imágenes insertadas; si la línea se queda vacía, se va entera
         let s = x.txt; for (const l of [...x.links].reverse()) {
@@ -1010,22 +1113,21 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       adjuntos.delete(r); const u = urls.get(r); if (u) URL.revokeObjectURL(u.url); urls.delete(r); indexa(); return guardaTocadas(tocadas);
     });
   }
-  function menuDiagrama(r) {
-    const d = dialogo(`<h2>${esc(nomDiag(r))}</h2><div class="menu"><button type="button" class="btn" data-k="ed">Editar diagrama</button><button type="button" class="btn" data-k="ren">Renombrar</button><button type="button" class="btn danger" data-k="bor">Borrar</button></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button></div>`);
-    d.querySelector('.menu').onclick = e => { const k = e.target.dataset.k; if (!k) return; d.close(); if (k === 'ed') editaDiagrama(r); else if (k === 'ren') pideRenombrarDiag(r); else pideBorrarDiag(r); };
+  function menuAdj(r) {
+    menu(nomAdj(r), [[ES_DIAG.test(r) ? 'Editar diagrama' : 'Abrir', () => abreAdj(r), 0, 'ed'], ['Renombrar', () => pideRenombrarAdj(r), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'a', r }), 0, 'mov'], ['Borrar', () => pideBorrarAdj(r), 1, 'bor']]);
   }
-  function pideRenombrarDiag(r) {
-    const d = dialogo(`<h2>Renombrar diagrama</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(nomDiag(r))}" autocomplete="off"><span class="hint">Las notas que lo usan se actualizan solas.</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`);
+  function pideRenombrarAdj(r) {
+    const ex = extAdj(r), d = dialogo(`<h2>Renombrar</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(base(r).slice(0, -ex.length))}" autocomplete="off"><span class="hint">Las notas que lo usan se actualizan solas.${ES_DIAG.test(r) ? '' : ` La extensión (${esc(ex)}) se conserva.`}</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`);
     d.querySelector('#d-r').select();
     d.alEnviar(async () => {
-      const v = d.querySelector('#d-r').value.trim().replace(ES_DIAG, ''); if (v.includes('/')) throw new Error('El nombre no puede llevar /.'); const n = sinMd(rutaValida(v)), c = carpetaDe(r);
-      const k = await renombraDiagrama(r, (c ? c + '/' : '') + n + ES_DIAG.exec(r)[0]); pinta(true); if ($('#status').hidden) flash(k ? `Diagrama renombrado; actualizado en ${k} ${k === 1 ? 'nota' : 'notas'}.` : 'Diagrama renombrado.');
+      let v = d.querySelector('#d-r').value.trim(); if (v.toLowerCase().endsWith(ex.toLowerCase())) v = v.slice(0, -ex.length); if (v.includes('/')) throw new Error('El nombre no puede llevar /.'); const n = sinMd(rutaValida(v)), c = carpetaDe(r);
+      const k = await renombraAdj(r, (c ? c + '/' : '') + n + ex); pinta(true); if (!hayError()) flash(k ? `Renombrado; actualizado en ${k} ${k === 1 ? 'nota' : 'notas'}.` : 'Renombrado.');
     });
   }
-  function pideBorrarDiag(r) {
+  function pideBorrarAdj(r) {
     const u = usos(r), l = u.slice(0, 5).map(x => `«${esc(nombre(x))}»`).join(', ') + (u.length > 5 ? '…' : '');
-    const d = dialogo(`<h2>¿Borrar «${esc(nomDiag(r))}»?</h2><p>Se moverá a la carpeta <code>papelera</code>.</p>${u.length ? `<p>Lo ${u.length === 1 ? 'usa 1 nota' : `usan ${u.length} notas`}: ${l}.</p><label class="check"><input type="checkbox" id="d-q" checked> Quitarlo también de ${u.length === 1 ? 'esa nota' : 'esas notas'}</label>` : '<p>No lo usa ninguna nota.</p>'}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
-    d.alEnviar(async () => { const q = d.querySelector('#d-q'); await borraDiagrama(r, !!q && q.checked); pinta(true); if ($('#status').hidden) flash('Diagrama movido a la papelera.'); });
+    const d = dialogo(`<h2>¿Borrar «${esc(nomAdj(r))}»?</h2><p>Se moverá a la carpeta <code>papelera</code>.</p>${u.length ? `<p>Lo ${u.length === 1 ? 'usa 1 nota' : `usan ${u.length} notas`}: ${l}.</p><label class="check"><input type="checkbox" id="d-q" checked> Quitarlo también de ${u.length === 1 ? 'esa nota' : 'esas notas'}</label>` : '<p>No lo usa ninguna nota.</p>'}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
+    d.alEnviar(async () => { const q = d.querySelector('#d-q'); await borraAdj(r, !!q && q.checked); pinta(true); if (!hayError()) flash('Movido a la papelera.'); });
   }
   function xmlDe(t) { // texto del archivo → XML del diagrama
     if (!/<svg[\s>]/i.test(t.slice(0, 2000))) return t;
@@ -1160,15 +1262,55 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const linea1 = (x, l) => { const t = x.txt, a = t.lastIndexOf('\n', l.ini) + 1, f = t.indexOf('\n', l.ini), s = t.slice(a, f < 0 ? t.length : f).trim(), i = Math.max(0, l.ini - a - 60); return (i ? '…' : '') + s.slice(i, i + 150); };
     $('#rels').innerHTML = `<h3>La enlazan · ${ent.length}</h3>${ent.map(([x, l]) => item(x, esc(linea1(x, l)))).join('') || '<p class="hint">Ninguna nota todavía.</p>'}<h3>Enlaza a · ${sal.size}</h3>${[...sal.values()].join('') || '<p class="hint">Escribe [[Nombre]] en la nota para relacionarla.</p>'}${n.tags.length ? `<h3>Etiquetas</h3><p>${n.tags.map(htmlTag).join(' ')}</p>` : ''}`;
   }
-  const op = lsJson('global', { tags: false, fant: true, sueltas: true }); let resalta = null;
-  for (const k of ['tags', 'fant', 'sueltas']) { const c = $('#g-' + k); c.checked = op[k]; c.onchange = () => { op[k] = c.checked; ls('global', JSON.stringify(op)); pintaGlobal(); }; }
+  // fuera: carpetas ocultas ('' = notas sin carpeta; una carpeta oculta también sus subcarpetas). tags: etiqueta → 1 pedir, -1 quitar.
+  let filtros = null, resalta = null;
+  const LIMPIO = () => ({ etq: false, fant: true, sueltas: true, fuera: [], tags: {}, todas: false, vecinas: false, min: 0 });
+  function leeFiltros() { return filtros || (filtros = { ...LIMPIO(), ...lsJson('filtros:' + (root ? root.name : ''), {}) }); }
+  function guardaFiltros() { ls('filtros:' + (root ? root.name : ''), JSON.stringify(leeFiltros())); }
+  const oculta = (c, f) => f.fuera.includes(c) || conPadres(c).some(x => f.fuera.includes(x));
+  function pasaTags(n, f) {
+    const l = n.tags.map(clave), tiene = t => l.some(x => x === t || x.startsWith(t + '/')), si = [], no = []; for (const [t, e] of Object.entries(f.tags)) (e > 0 ? si : no).push(t);
+    return !no.some(tiene) && (!si.length || (f.todas ? si.every(tiene) : si.some(tiene)));
+  }
+  function filtrado() { // → {nodos, aristas, notas: cuántas se ven}
+    const g = grafoTodo(), f = leeFiltros(), pideT = Object.values(f.tags).some(e => e > 0), base0 = new Set(), ver = new Set();
+    for (const n of g.nodos.values()) if (n.nota && !oculta(carpetaDe(n.nota.ruta), f)) { base0.add(n.id); if (pasaTags(n.nota, f)) ver.add(n.id); }
+    const veto = id => { const n = g.nodos.get(id).nota; return n.tags.map(clave).some(x => Object.entries(f.tags).some(([t, e]) => e < 0 && (x === t || x.startsWith(t + '/')))); };
+    if (pideT && f.vecinas) { const mas = []; for (const e of g.aristas) if (e.tipo === 'nota') for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) if (ver.has(a) && !ver.has(b) && base0.has(b) && !veto(b)) mas.push(b); mas.forEach(x => ver.add(x)); }
+    let ar = g.aristas.filter(e => e.tipo === 'nota' ? ver.has(e.a) && ver.has(e.b) : (e.tipo === 'fant' ? f.fant : f.etq) && (ver.has(e.a) || ver.has(e.b)));
+    if (f.min || !f.sueltas) { const gr = new Map(); for (const e of ar) for (const x of [e.a, e.b]) gr.set(x, (gr.get(x) || 0) + 1); const m = Math.max(f.min, f.sueltas ? 0 : 1); for (const x of [...ver]) if ((gr.get(x) || 0) < m) ver.delete(x); ar = ar.filter(e => [e.a, e.b].every(x => ver.has(x) || !g.nodos.get(x).nota) && (ver.has(e.a) || ver.has(e.b))); }
+    const con = new Set(ar.flatMap(e => [e.a, e.b])); return { nodos: [...g.nodos.values()].filter(n => ver.has(n.id) || (!n.nota && con.has(n.id))), aristas: ar, notas: ver.size };
+  }
+  const activos = f => f.fuera.length + Object.keys(f.tags).length + (f.min ? 1 : 0) + (f.sueltas ? 0 : 1) + (f.fant ? 0 : 1);
+  function pintaFiltros() {
+    const c = $('#filtros'), f = leeFiltros(), y = c.scrollTop, cs = [...new Set([...notas.keys()].flatMap(r => conPadres(carpetaDe(r))))].sort(orden), raiz = [...notas.keys()].some(r => !r.includes('/'));
+    const cuenta = new Map(), nom = new Map(); for (const n of notas.values()) for (const t of n.tags) { const k = clave(t); cuenta.set(k, (cuenta.get(k) || 0) + 1); if (!nom.has(k)) nom.set(k, t); } for (const t of Object.keys(f.tags)) if (!nom.has(t)) nom.set(t, t);
+    const ck = (k, t) => `<label class="check"><input type="checkbox" data-op="${k}"${f[k] ? ' checked' : ''}> ${t}</label>`, foco = document.activeElement, id = foco && c.contains(foco) ? foco.dataset.id : null;
+    const car = (x, t, sang) => { const padre = x && carpetaDe(x) && oculta(carpetaDe(x), f); return `<label class="check" style="padding-left:${sang * 16}px"><input type="checkbox" data-id="c${esc(x)}" data-car="${esc(x)}"${oculta(x, f) ? '' : ' checked'}${padre ? ' disabled' : ''}> <span>${esc(t)}</span></label>`; };
+    c.innerHTML = `<div class="fila" style="justify-content:space-between"><b id="f-n"></b><span class="fila"><button class="btn ico" id="f-x">Limpiar</button><button class="btn ico" id="f-c" aria-label="Cerrar filtros">✕</button></span></div>
+      <h3>Mostrar</h3>${ck('etq', 'Etiquetas como nodos')}${ck('fant', 'Conceptos sin crear')}${ck('sueltas', 'Notas sueltas')}<label class="check" style="margin-top:4px">Con al menos <input id="f-m" data-id="m" type="number" min="0" max="99" value="${f.min}" style="width:60px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"> relaciones</label>
+      ${cs.length ? `<h3>Carpetas <span><button data-todas="1">Todas</button><button data-todas="0">Ninguna</button></span></h3>${raiz ? car('', 'Sin carpeta', 0) : ''}${cs.map(x => car(x, base(x), x.split('/').length - 1)).join('')}` : ''}
+      <h3>Etiquetas</h3>${nom.size ? `<p class="hint" style="margin:0 0 6px">Un toque: solo esas. Otro: quitarlas. Otro: da igual.</p><div class="chips">${[...nom].sort((a, b) => orden(a[1], b[1])).map(([k, t]) => { const e = f.tags[k] || 0; return `<button data-id="t${esc(k)}" data-t="${esc(k)}" data-e="${e}" aria-label="${esc(t)}: ${e > 0 ? 'solo estas' : e < 0 ? 'quitadas' : 'da igual'}">#${esc(t)} ${cuenta.get(k) || 0}</button>`; }).join('')}</div>
+        <div style="margin-top:8px"><label class="check"><input type="checkbox" data-op="todas"${f.todas ? ' checked' : ''}> Que tengan todas las elegidas</label>${ck('vecinas', 'Incluir también las notas enlazadas con ellas')}</div>` : '<p class="hint" style="margin:0">Ninguna nota tiene etiquetas. Escribe #etiqueta en una nota.</p>'}`;
+    c.scrollTop = y; if (id !== null && id !== undefined) { const x = [...c.querySelectorAll('[data-id]')].find(x => x.dataset.id === id); if (x) x.focus(); }
+    const v = () => { guardaFiltros(); pintaGlobal(); };
+    c.querySelectorAll('[data-op]').forEach(x => x.onchange = () => { f[x.dataset.op] = x.checked; v(); });
+    c.querySelectorAll('[data-car]').forEach(x => x.onchange = () => { const k = x.dataset.car; f.fuera = f.fuera.filter(z => z !== k && !(k && z.startsWith(k + '/'))); if (!x.checked) f.fuera.push(k); v(); });
+    c.querySelectorAll('[data-todas]').forEach(x => x.onclick = () => { f.fuera = x.dataset.todas === '1' ? [] : [...(raiz ? [''] : []), ...cs.filter(z => !z.includes('/'))]; v(); });
+    c.querySelectorAll('[data-t]').forEach(x => x.onclick = () => { const e = +x.dataset.e; if (e < 0) delete f.tags[x.dataset.t]; else f.tags[x.dataset.t] = e ? -1 : 1; v(); });
+    $('#f-m').onchange = e => { f.min = Math.max(0, Math.min(99, Math.floor(+e.target.value) || 0)); v(); };
+    $('#f-x').onclick = () => { filtros = LIMPIO(); v(); }; $('#f-c').onclick = () => abreFiltros(false);
+  }
+  function abreFiltros(si) { $('#filtros').hidden = !si; $('#g-fil').setAttribute('aria-expanded', si); if (si) { gGlobal.suelta(); pintaGlobal(); } }
+  $('#g-fil').onclick = () => abreFiltros($('#filtros').hidden);
   $('#g-enc').onclick = () => gGlobal.encuadra(); $('#gq').oninput = () => ponFiltro();
   function ponFiltro() { const k = norm($('#gq').value.trim()); gGlobal.filtra(k || resalta !== null ? n => (!k || norm(n.nombre).includes(k)) && (resalta === null || (n.nota && grupoDe(n.nota) === resalta)) : null); }
   function pintaGlobal() {
-    const g = grafoTodo(), ar = g.aristas.filter(e => e.tipo === 'nota' || op[e.tipo]), con = new Set(ar.flatMap(e => [e.a, e.b]));
-    const ns = [...g.nodos.values()].filter(n => (n.tipo === 'nota' || op[n.tipo]) && (op.sueltas || con.has(n.id)));
-    gGlobal.pon(ns, ar, null); $('#g-vacio').hidden = !!ns.length; $('#g-vacio').textContent = notas.size ? 'Ninguna nota está enlazada todavía. Activa «Sueltas» para verlas.' : 'El mapa aparecerá cuando crees notas.';
-    const gr = [...new Set([...notas.values()].map(grupoDe))].sort(orden); if (!gr.includes(resalta)) resalta = null; ponFiltro();
+    const { nodos: ns, aristas: ar, notas: k } = filtrado(), f = leeFiltros(), na = activos(f);
+    gGlobal.pon(ns, ar, null); $('#g-vacio').hidden = !!ns.length; $('#g-vacio').textContent = notas.size ? 'Ninguna nota cumple los filtros.' : 'El mapa aparecerá cuando crees notas.';
+    $('#g-fil').textContent = na ? 'Filtros · ' + na : 'Filtros'; $('#g-fil').classList.toggle('primary', !!na);
+    if (!$('#filtros').hidden) { pintaFiltros(); $('#f-n').textContent = k === notas.size ? `${k} notas` : `${k} de ${notas.size} notas`; }
+    const gr = [...new Set(ns.filter(n => n.nota).map(n => grupoDe(n.nota)))].sort(orden); if (!gr.includes(resalta)) resalta = null; ponFiltro();
     $('#ley').hidden = gr.length < 2; $('#ley').innerHTML = gr.map((x, i) => `<button data-g="${i}" aria-pressed="${x === resalta}"><i style="background:var(${colorGrupo(x)})"></i>${esc(x || 'Sin carpeta')}</button>`).join('');
     $('#ley').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const x = gr[+b.dataset.g]; resalta = resalta === x ? null : x; $('#ley').querySelectorAll('button').forEach(y => y.setAttribute('aria-pressed', gr[+y.dataset.g] === resalta)); ponFiltro(); };
   }

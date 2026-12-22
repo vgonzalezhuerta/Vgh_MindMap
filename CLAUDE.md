@@ -29,6 +29,8 @@ Sin backend, sin build.
 - **Repaso** — `repasa()`; fechas en `repaso.json`, fusionadas por `u` (último repaso).
 - **Mapas** — `grafoTodo()` calcula nodos y aristas (con memoria por `sello`); `creaGrafo()` es el lienzo con las
   fuerzas y los gestos, usado por el mapa local y el global.
+- **Filtros del mapa** — `leeFiltros()`, `filtrado()` y `pintaFiltros()`; se recuerdan por carpeta abierta.
+- **Mover** — `mueve()` sirve para notas, adjuntos y carpetas; el arrastre va con eventos de puntero, no con el de HTML5.
 - **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android.
 
 ## Al terminar cualquier cambio
