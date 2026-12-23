@@ -180,14 +180,18 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   <section id="nota" aria-label="Nota"></section>
   <aside id="panel" aria-label="Relaciones">
     <div class="cabg"><button class="btn ico enmapa" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><h3>Mapa de la nota</h3><label class="check">Distancia <select id="prof"><option>1</option><option>2</option><option>3</option></select></label></div>
+    <div style="margin-top:8px"><span class="seg" role="group" aria-label="Forma del mapa"><button data-forma="libre" aria-pressed="true">Libre</button><button data-forma="niveles" aria-pressed="false">Niveles</button></span></div>
     <div class="lienzo"><canvas id="cv-local" role="img" aria-label="Mapa de la nota y sus relaciones; las mismas relaciones están en las listas siguientes"></canvas></div>
+    <p class="hint solojer" style="margin:6px 0 0" hidden><b>Arriba</b>, su carpeta y las notas que la enlazan. <b>Abajo</b>, lo que contiene o enlaza. <b>A los lados</b>, enlace en los dos sentidos.</p>
     <div id="rels"></div>
   </aside>
   <section id="global" aria-label="Mapa global">
     <div class="barra"><button class="btn ico enmapa" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><input type="search" id="gq" placeholder="Resaltar en el mapa" aria-label="Resaltar en el mapa" style="flex:1;min-width:140px;width:auto">
+      <span class="seg" role="group" aria-label="Forma del mapa"><button data-forma="libre" aria-pressed="true">Libre</button><button data-forma="niveles" aria-pressed="false">Niveles</button></span><label class="check solojer" hidden>Niveles <select id="g-prof"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
       <button class="btn ico" id="g-fil" aria-expanded="false" aria-controls="filtros">Filtros</button>
       <button class="btn ico" id="g-enc">Encuadrar</button></div>
     <div class="lienzo"><canvas id="cv-global" role="img" aria-label="Mapa global de notas; todas están también en la lista de notas"></canvas><div class="vacio" id="g-vacio" hidden></div><div id="ficha" hidden></div><div id="filtros" role="group" aria-label="Filtros del mapa" hidden></div></div>
+    <p class="hint solojer" style="margin:0;padding:6px 14px" hidden><b>Arriba</b>, su carpeta y las notas que la enlazan. <b>Abajo</b>, lo que contiene o enlaza. <b>A los lados</b>, enlace en los dos sentidos. Toca una nota para ponerla en el centro.</p>
     <div class="ley" id="ley"></div>
   </section>
 </div>
@@ -220,7 +224,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v12'; // la misma que en sw.js
+  const VERSION = 'mindmap-v13'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -970,9 +974,9 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let memo = { sello: -1 };
   function grafoTodo() {
     if (memo.sello === sello) return memo.g;
-    const nodos = new Map(), aristas = new Map();
+    const nodos = new Map(), aristas = new Map(), flechas = new Set();
     for (const n of notas.values()) nodos.set('n:' + n.ruta, { id: 'n:' + n.ruta, nombre: (esDeCar(n.ruta) ? '📁 ' : '') + nombre(n), tipo: 'nota', nota: n, color: colorDe(n) });
-    const une2 = (a, b, tipo) => { if (a === b) return; const k = a < b ? a + '\n' + b : b + '\n' + a; if (!aristas.has(k)) aristas.set(k, { a, b, tipo }); };
+    const une2 = (a, b, tipo) => { if (a === b) return; if (tipo !== 'tag' && tipo !== 'car') flechas.add(a + '\n' + b); const k = a < b ? a + '\n' + b : b + '\n' + a; if (!aristas.has(k)) aristas.set(k, { a, b, tipo }); };
     for (const [r, d] of diags) for (const l of d.links) { const x = resuelve(l, { ruta: r }), id = 'd:' + r; if (!x) continue; if (!nodos.has(id)) nodos.set(id, { id, nombre: nomDiag(r), tipo: 'diag', ruta: r }); une2(id, 'n:' + x.ruta, 'diag'); }
     for (const n of notas.values()) {
       const yo = 'n:' + n.ruta;
@@ -984,7 +988,46 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       for (const t of n.tags) { const id = 't:' + clave(t); if (!nodos.has(id)) nodos.set(id, { id, nombre: '#' + t, tipo: 'tag', tag: t }); une2(yo, id, 'tag'); }
     }
     for (const n of notas.values()) { const x = superior(n); if (x) une2('n:' + n.ruta, 'n:' + x.ruta, 'car'); } // las últimas: un enlace escrito manda
-    memo = { sello, g: { nodos, aristas: [...aristas.values()] } }; return memo.g;
+    memo = { sello, g: { nodos, aristas: [...aristas.values()], flechas } }; return memo.g;
+  }
+  /* Por niveles: la nota elegida en el centro; encima, lo que la contiene (su carpeta) o la enlaza; debajo, lo que contiene
+     o enlaza; a los lados, las que se enlazan mutuamente. Entre una nota de carpeta y lo que hay dentro manda la carpeta. */
+  let memoJ = { sello: -1 };
+  function parentesco() { // → {arriba, abajo, pares}: id → Set de ids
+    if (memoJ.sello === sello) return memoJ.j; const g = grafoTodo(), arriba = new Map(), abajo = new Map(), pares = new Map();
+    const mete = (m, a, b) => { if (!m.has(a)) m.set(a, new Set()); m.get(a).add(b); }, une = (p, h) => { mete(abajo, p, h); mete(arriba, h, p); };
+    const encima = (a, b) => !!a && !!b && esDeCar(a.ruta) && b.ruta.startsWith(carpetaDe(a.ruta) + '/');
+    for (const f of g.flechas) { const [a, b] = f.split('\n'), na = g.nodos.get(a).nota, nb = g.nodos.get(b).nota; if (encima(nb, na)) une(b, a); else if (encima(na, nb) || !g.flechas.has(b + '\n' + a)) une(a, b); else { mete(pares, a, b); mete(pares, b, a); } }
+    for (const n of notas.values()) { const x = superior(n); if (x) une('n:' + x.ruta, 'n:' + n.ruta); }
+    memoJ = { sello, j: { arriba, abajo, pares } }; return memoJ.j;
+  }
+  function porNiveles(yo, hasta, vale) { // → {nodos, aristas, forma} para creaGrafo; vale(id): si se puede mostrar
+    const g = grafoTodo(), { arriba, abajo, pares } = parentesco(), nada = new Set(), de = (m, a) => [...(m.get(a) || nada)].filter(x => vale(x)), lado = new Map([[yo, 0]]), padre = new Map(), niv = new Map([[yo, 0]]);
+    const laterales = de(pares, yo); for (const x of laterales) { lado.set(x, 2); padre.set(x, yo); niv.set(x, 1); }
+    let bs = [[arriba, -1, [yo]], [abajo, 1, [yo]]];
+    for (let i = 0; i < hasta; i++) bs = bs.map(([m, l, borde]) => { const sig = []; for (const a of borde) for (const b of de(m, a)) if (!lado.has(b)) { lado.set(b, l); sig.push(b); } return [m, l, sig]; });
+    // Atajo: de P a H cuando P ya lleva a una carpeta que contiene a H. No decide el nivel, se pinta discontinuo.
+    const atajo = (p, h, l) => { const n = g.nodos.get(h).nota; for (let x = n && superior(n); x; x = superior(x)) { const id = 'n:' + x.ruta; if (id !== p && (lado.get(id) === l || id === yo) && (abajo.get(p) || nada).has(id)) return true; } return false; };
+    const hijos = new Map(), nom = id => g.nodos.get(id).nombre.replace(/^📁 /, '');
+    for (const [m, l] of [[arriba, -1], [abajo, 1]]) {
+      const cola = [yo], faltan = new Set([...lado].filter(x => x[1] === l).map(x => x[0])), pon = (a, b) => { faltan.delete(b); padre.set(b, a); niv.set(b, niv.get(a) + 1); cola.push(b); };
+      for (let i = 0; ;) {
+        for (; i < cola.length; i++) for (const b of de(m, cola[i])) if (faltan.has(b) && !(l > 0 ? atajo(cola[i], b, l) : atajo(b, cola[i], l))) pon(cola[i], b);
+        if (!faltan.size) break; const a = cola.find(a => de(m, a).some(b => faltan.has(b))); if (!a) break; pon(a, de(m, a).find(b => faltan.has(b)));
+      }
+    }
+    // El número de niveles manda, pero lo enlazado directamente (y lo que haga falta para llegar) se ve siempre.
+    const queda = new Set([...niv].filter(x => x[1] <= hasta).map(x => x[0])); for (const m of [arriba, abajo]) for (let x of de(m, yo)) for (; x && !queda.has(x); x = padre.get(x)) queda.add(x);
+    for (const x of [...niv.keys()]) if (!queda.has(x)) { niv.delete(x); padre.delete(x); }
+    for (const [h, a] of padre) if (lado.get(h) !== 2) { const k = lado.get(h) + a; if (!hijos.has(k)) hijos.set(k, []); hijos.get(k).push(h); }
+    const ang = new Map(), peso = new Map(), pesa = (l, a) => { let t = 0; for (const h of hijos.get(l + a) || []) t += pesa(l, h); t = Math.max(1, t); peso.set(a, t); return t; };
+    const abre = (l, a, x0, x1) => { const hs = (hijos.get(l + a) || []).sort((x, y) => orden(nom(x), nom(y))); let x = x0; const t = hs.reduce((s, h) => s + peso.get(h), 0); for (const h of hs) { const y = x + (x1 - x0) * peso.get(h) / t; ang.set(h, l < 0 ? Math.PI + (x + y) / 2 : Math.PI - (x + y) / 2); abre(l, h, x, y); x = y; } }; // de izquierda a derecha
+    for (const l of [-1, 1]) { pesa(l, yo); abre(l, yo, .24, Math.PI - .24); }
+    laterales.sort((a, b) => orden(nom(a), nom(b))).forEach((x, i, t) => { const der = i % 2 === 0, k = i >> 1, n = Math.ceil((t.length - (der ? 0 : 1)) / 2); ang.set(x, (der ? 0 : Math.PI) + (n > 1 ? (k / (n - 1) - .5) * .34 : 0)); });
+    const radios = [0], max = Math.max(0, ...niv.values());
+    for (let i = 1; i <= max; i++) { const an = [...ang].filter(([x]) => niv.get(x) === i).map(x => (x[1] + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b); let d = 9; for (let j = 1; j < an.length; j++) d = Math.min(d, an[j] - an[j - 1]); radios.push(Math.max(radios[i - 1] + 88, (an.length > 16 ? 34 : 66) / Math.max(d, .003))); }
+    const lugar = new Map([[yo, { x: 0, y: 0 }]]); for (const [x, a] of ang) { const R = radios[niv.get(x)]; lugar.set(x, { x: R * Math.cos(a), y: R * Math.sin(a) }); }
+    return { nodos: [...lugar.keys()].map(x => g.nodos.get(x)), aristas: g.aristas.filter(e => lugar.has(e.a) && lugar.has(e.b)).map(e => ({ ...e, sec: padre.get(e.a) !== e.b && padre.get(e.b) !== e.a })), forma: { lugar, radios: radios.slice(1) } };
   }
   function entrantes(n) { const r = []; for (const x of notas.values()) { if (x === n) continue; const l = x.links.find(k => resuelve(k, x) === n); if (l) r.push([x, l]); } return r.sort((a, b) => orden(nombre(a[0]), nombre(b[0]))); }
   // Siete colores fijos por carpeta de primer nivel, asignados según aparecen y recordados; el resto, gris.
@@ -1003,28 +1046,30 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 
   /* ---------- diagrama de bolas ---------- */
   function creaGrafo(cv, op) {
-    const cx = cv.getContext('2d'), pos = new Map();
+    const cx = cv.getContext('2d'), posL = new Map(), posJ = new Map(); let pos = posL, forma = null; // forma: {lugar, radios} si se pinta por niveles
     let N = [], A = [], vec = new Map(), W = 0, H = 0, dpr = 1, t = { x: 0, y: 0, k: 1 }, alfa = 0, raf = 0, auto = true, sobre = null, fijo = null, centro = null, filtro = null, col = {};
     const quieto = matchMedia('(prefers-reduced-motion:reduce)');
     const leeCol = () => { const s = getComputedStyle(document.documentElement); for (const v of ['--fg', '--muted', '--panel', '--edge', '--accent', '--cx', '--c0', '--c1', '--c2', '--c3', '--c4', '--c5', '--c6']) col[v] = s.getPropertyValue(v).trim(); };
     leeCol(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { leeCol(); pide(); });
-    function pon(nodos, aristas, id) {
+    function pon(nodos, aristas, id, f) {
+      forma = f || null; pos = f ? posJ : posL;
       const nuevoCentro = id !== centro; centro = id || null; const grado = new Map();
       for (const e of aristas) { grado.set(e.a, (grado.get(e.a) || 0) + 1); grado.set(e.b, (grado.get(e.b) || 0) + 1); }
-      const firma = nodos.map(n => n.id).sort().join('\n') + '\n\n' + aristas.map(e => e.a + '>' + e.b).sort().join('\n');
+      const firma = (f ? 'J' + [...f.lugar].map(([k, p]) => k + p.x.toFixed() + ',' + p.y.toFixed()).join() : '') + nodos.map(n => n.id).sort().join('\n') + '\n\n' + aristas.map(e => e.a + '>' + e.b).sort().join('\n');
       const igual = firma === pon.firma; pon.firma = firma;
       N = nodos.map((n, i) => {
         let p = pos.get(n.id);
+        if (f) { const d = f.lugar.get(n.id); if (!p) { p = { x: d.x, y: d.y, vx: 0, vy: 0 }; pos.set(n.id, p); } p.dx = d.x; p.dy = d.y; if (quieto.matches) { p.x = d.x; p.y = d.y; } }
         if (!p) {
           const e = aristas.find(e => (e.a === n.id && pos.has(e.b)) || (e.b === n.id && pos.has(e.a))), q = e && pos.get(e.a === n.id ? e.b : e.a), an = i * 2.39996, r = q ? 40 : 16 * Math.sqrt(i + 1);
           p = { x: (q ? q.x : 0) + r * Math.cos(an), y: (q ? q.y : 0) + r * Math.sin(an), vx: 0, vy: 0 }; pos.set(n.id, p);
         }
         const g = grado.get(n.id) || 0; return { ...n, p, g, r: n.tipo === 'tag' ? 5 : Math.min(24, 6 + 2.4 * Math.sqrt(g)) + (n.id === centro ? 3 : 0) };
       });
-      const m = new Map(N.map(n => [n.id, n])); A = aristas.map(e => ({ a: m.get(e.a), b: m.get(e.b) })); vec = new Map(N.map(n => [n.id, new Set([n.id])]));
+      const m = new Map(N.map(n => [n.id, n])); A = aristas.map(e => ({ a: m.get(e.a), b: m.get(e.b), sec: !!e.sec })); if (f) for (const k of posJ.keys()) if (!m.has(k)) posJ.delete(k); vec = new Map(N.map(n => [n.id, new Set([n.id])]));
       for (const e of A) { vec.get(e.a.id).add(e.b.id); vec.get(e.b.id).add(e.a.id); }
       if (fijo && !m.has(fijo)) { fijo = null; op.elige && op.elige(null); } sobre = null;
-      if (!igual || nuevoCentro) { auto = true; alfa = 1; const pasos = quieto.matches ? 300 : N.length > 800 ? 60 : 160; for (let i = 0; i < pasos; i++) paso(); encuadra(); }
+      if (f) { alfa = 0; if (!igual || nuevoCentro) { auto = true; encuadra(); } } else if (!igual || nuevoCentro) { auto = true; alfa = 1; const pasos = quieto.matches ? 300 : N.length > 800 ? 60 : 160; for (let i = 0; i < pasos; i++) paso(); encuadra(); }
       pide();
     }
     function paso() {
@@ -1047,23 +1092,26 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     }
     function encuadra() {
       if (!N.length || !W) return; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      for (const n of N) { x0 = Math.min(x0, n.p.x - n.r); x1 = Math.max(x1, n.p.x + n.r); y0 = Math.min(y0, n.p.y - n.r); y1 = Math.max(y1, n.p.y + n.r + 16); }
+      for (const n of N) { const x = forma ? n.p.dx : n.p.x, y = forma ? n.p.dy : n.p.y; x0 = Math.min(x0, x - n.r); x1 = Math.max(x1, x + n.r); y0 = Math.min(y0, y - n.r); y1 = Math.max(y1, y + n.r + 16); }
       const mx = Math.min(60, W * .14), my = 26; t.k = Math.max(.04, Math.min(1.5, (W - 2 * mx) / (x1 - x0), (H - 2 * my) / (y1 - y0))); t.x = W / 2 - (x0 + x1) / 2 * t.k; t.y = H / 2 - (y0 + y1) / 2 * t.k;
     }
     function pide() { if (!raf) raf = requestAnimationFrame(cuadro); }
     function cuadro() {
       raf = 0; if (!W) return;
-      if (alfa > .02 && !quieto.matches) { paso(); if (auto) encuadra(); pide(); }
+      if (forma) { let sigue = false; for (const { p } of N) { const x = p.dx - p.x, y = p.dy - p.y; if (Math.abs(x) + Math.abs(y) < .5) { p.x = p.dx; p.y = p.dy; } else { p.x += x * .2; p.y += y * .2; sigue = true; } } if (sigue) pide(); }
+      else if (alfa > .02 && !quieto.matches) { paso(); if (auto) encuadra(); pide(); }
       dibuja();
     }
     function dibuja() {
       cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
       const foco = sobre || fijo, viv = foco ? vec.get(foco) : null, on = n => viv ? viv.has(n.id) : !filtro || filtro(n);
       const X = p => p.x * t.k + t.x, Y = p => p.y * t.k + t.y, esc2 = Math.max(.35, Math.min(1.6, t.k));
+      if (forma) for (const R of forma.radios) { cx.globalAlpha = .55; cx.strokeStyle = col['--edge']; cx.lineWidth = 1; cx.beginPath(); cx.arc(t.x, t.y, R * t.k, 0, 7); cx.stroke(); }
       for (const e of A) {
         const h = foco && (e.a.id === foco || e.b.id === foco), v = viv ? h : on(e.a) && on(e.b);
-        cx.globalAlpha = v ? 1 : .2; cx.strokeStyle = h ? col['--accent'] : col['--edge']; cx.lineWidth = h ? 2 : 1.2; cx.beginPath(); cx.moveTo(X(e.a.p), Y(e.a.p)); cx.lineTo(X(e.b.p), Y(e.b.p)); cx.stroke();
+        cx.globalAlpha = v ? 1 : .2; cx.strokeStyle = h ? col['--accent'] : col['--edge']; cx.lineWidth = h ? 2 : e.sec ? 1 : forma ? 1.8 : 1.2; cx.setLineDash(e.sec ? [3, 5] : []); cx.beginPath(); cx.moveTo(X(e.a.p), Y(e.a.p)); if (e.sec) { const x0 = X(e.a.p), y0 = Y(e.a.p), x1 = X(e.b.p), y1 = Y(e.b.p); cx.quadraticCurveTo((x0 + x1) / 2 + (y1 - y0) * .22, (y0 + y1) / 2 - (x1 - x0) * .22, x1, y1); } else cx.lineTo(X(e.b.p), Y(e.b.p)); cx.stroke(); // curvado: que no se esconda tras otra bola
       }
+      cx.setLineDash([]);
       for (const n of N) {
         const x = X(n.p), y = Y(n.p), r = Math.max(3, n.r * esc2); if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
         cx.globalAlpha = on(n) ? 1 : .2; cx.beginPath();
@@ -1101,7 +1149,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       if (pinza && dedos.size === 2) { const [a, b] = [...dedos.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, x = (a.x + b.x) / 2, y = (a.y + b.y) / 2; t.x += x - pinza.x; t.y += y - pinza.y; zoom({ x, y }, d / pinza.d); pinza = { d, x, y }; return; }
       if (arr) {
         if (!arr.movido && Math.hypot(p.x - arr.p0.x, p.y - arr.p0.y) < 6) return; arr.movido = true; auto = false;
-        if (arr.n) { arr.n.p.x = (p.x - t.x) / t.k; arr.n.p.y = (p.y - t.y) / t.k; if (!quieto.matches) alfa = Math.max(alfa, .3); } else { t.x += p.x - arr.p.x; t.y += p.y - arr.p.y; }
+        if (arr.n && !forma) { arr.n.p.x = (p.x - t.x) / t.k; arr.n.p.y = (p.y - t.y) / t.k; if (!quieto.matches) alfa = Math.max(alfa, .3); } else { t.x += p.x - arr.p.x; t.y += p.y - arr.p.y; }
         arr.p = p; pide(); return;
       }
       if (e.pointerType === 'mouse') { const n = en(p, 4), id = n ? n.id : null; cv.style.cursor = n ? 'pointer' : 'grab'; if (id !== sobre) { sobre = id; pide(); } }
@@ -1113,16 +1161,22 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     };
     cv.addEventListener('pointerup', suelta); cv.addEventListener('pointercancel', suelta);
     cv.addEventListener('pointerleave', () => { if (sobre) { sobre = null; pide(); } });
-    return { pon, encuadra: () => { auto = true; encuadra(); pide(); }, filtra: f => { filtro = f; pide(); }, suelta: () => { fijo = null; op.elige && op.elige(null); pide(); }, olvida: () => { pos.clear(); N = []; A = []; pon.firma = null; fijo = null; }, nodos: () => N.map(n => ({ id: n.id, nombre: n.nombre, x: n.p.x * t.k + t.x, y: n.p.y * t.k + t.y })) };
+    return { pon, encuadra: () => { auto = true; encuadra(); pide(); }, filtra: f => { filtro = f; pide(); }, suelta: () => { fijo = null; op.elige && op.elige(null); pide(); }, olvida: () => { posL.clear(); posJ.clear(); N = []; A = []; pon.firma = null; fijo = null; }, nodos: () => N.map(n => ({ id: n.id, nombre: n.nombre, x: n.p.x * t.k + t.x, y: n.p.y * t.k + t.y })) };
   }
+  const porNiv = () => ls('forma') === 'niveles';
+  const centroG = () => { if (actual) return 'n:' + actual.ruta; const k = new Map(); for (const e of grafoTodo().aristas) for (const x of [e.a, e.b]) k.set(x, (k.get(x) || 0) + 1); const n = [...notas.values()].filter(n => !esArch(n.ruta)).sort((a, b) => (k.get('n:' + b.ruta) || 0) - (k.get('n:' + a.ruta) || 0))[0]; return n ? 'n:' + n.ruta : null; };
+  const enCentro = n => porNiv() && n.tipo === 'nota' && n.id !== centroG(), centraEn = n => { gGlobal.suelta(); ve({ vista: 'global', ruta: n.nota.ruta }); };
+  document.querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { ls('forma', b.dataset.forma); gGlobal.suelta(); if (vista === 'global') pintaGlobal(); else pintaPanel(); });
+  function pintaForma() { const f = porNiv() ? 'niveles' : 'libre'; document.querySelectorAll('[data-forma]').forEach(b => b.setAttribute('aria-pressed', b.dataset.forma === f)); document.querySelectorAll('.solojer').forEach(x => x.hidden = f === 'libre'); }
   function abreNodo(n) { if (n.tipo === 'nota') ve({ vista: 'nota', ruta: n.nota.ruta }); else if (n.tipo === 'fant') pideNueva(n.crear); else if (n.tipo === 'diag') editaDiagrama(n.ruta); else buscaTag(n.tag); }
   function buscaTag(t) { $('#q').value = '#' + t; if (esMovil()) ve({ vista: 'lista' }); pintaLista(); }
   const gLocal = creaGrafo($('#cv-local'), { abre: abreNodo });
   const gGlobal = creaGrafo($('#cv-global'), {
-    abre: abreNodo,
+    abre: n => enCentro(n) ? centraEn(n) : abreNodo(n),
     elige: n => {
       const f = $('#ficha'); f.hidden = !n; if (!n) return; const k = n.g;
       f.innerHTML = `<b>${esc(n.nombre)}<small>${k} ${k === 1 ? 'relación' : 'relaciones'}${n.tipo === 'fant' ? ' · sin crear' : n.tipo === 'diag' ? ' · diagrama' : ''}</small></b><button class="btn primary">${n.tipo === 'fant' ? 'Crear' : n.tipo === 'tag' ? 'Ver notas' : 'Abrir'}</button>`; f.lastChild.onclick = () => abreNodo(n);
+      if (enCentro(n)) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Centrar'; b.onclick = () => centraEn(n); f.lastChild.before(b); }
     }
   });
 
@@ -1537,11 +1591,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 
   /* ---------- panel de la nota y mapa global ---------- */
   $('#prof').value = ls('prof') || '1'; $('#prof').onchange = () => { ls('prof', $('#prof').value); pintaPanel(); };
+  $('#g-prof').value = ls('profG') || '2'; $('#g-prof').onchange = () => { ls('profG', $('#g-prof').value); pintaGlobal(); };
   function pintaPanel() {
+    pintaForma();
     const n = actual; if (!n) { gLocal.pon([], [], null); $('#rels').innerHTML = ''; return; }
     const g0 = grafoTodo(), g = { nodos: g0.nodos, aristas: g0.aristas.filter(e => e.tipo !== 'car') }, yo = 'n:' + n.ruta, ad = new Map(); for (const e of g.aristas) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { if (!ad.has(a)) ad.set(a, []); ad.get(a).push(b); }
+    if (porNiv()) { const j = porNiveles(yo, +$('#prof').value, () => true); gLocal.pon(j.nodos, j.aristas, yo, j.forma); } else {
     const ids = new Set([yo]); let borde = [yo]; for (let i = +$('#prof').value; i > 0; i--) { const s = []; for (const a of borde) for (const b of ad.get(a) || []) if (!ids.has(b)) { ids.add(b); s.push(b); } borde = s; }
-    gLocal.pon([...ids].map(i => g.nodos.get(i)), g.aristas.filter(e => ids.has(e.a) && ids.has(e.b)), yo);
+    gLocal.pon([...ids].map(i => g.nodos.get(i)), g.aristas.filter(e => ids.has(e.a) && ids.has(e.b)), yo); }
     const entD = [...diags].filter(([r, d]) => d.links.some(l => resuelve(l, { ruta: r }) === n)).map(x => x[0]).sort(orden), ent = entrantes(n), sal = new Map(); for (const l of n.links) { const d = resuelve(l, n); if (d === n || (!d && esAdjunto(l))) continue; const r = d ? d.ruta : rutaFantasma(l, n); if (r) sal.set(clave(r), d ? item(d) : `<button class="it" data-crear="${esc(r)}">${esc(base(r))}<small>sin crear</small></button>`); }
     const linea1 = (x, l) => { const t = x.txt, a = t.lastIndexOf('\n', l.ini) + 1, f = t.indexOf('\n', l.ini), s = t.slice(a, f < 0 ? t.length : f).trim(), i = Math.max(0, l.ini - a - 60); return (i ? '…' : '') + s.slice(i, i + 150); };
     const c = esDeCar(n.ruta) ? carpetaDe(n.ruta) : null, enC = c ? [...carpetas().filter(x => carpetaDe(x) === c).map(x => `<button class="it" data-fn="${esc(x)}">📁 ${esc(base(x))}</button>`), ...[...notas.values()].filter(x => x !== n && carpetaDe(x.ruta) === c).sort((a, b) => orden(nombre(a), nombre(b))).map(x => item(x))] : [];
@@ -1591,8 +1648,10 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   $('#g-enc').onclick = () => gGlobal.encuadra(); $('#gq').oninput = () => ponFiltro();
   function ponFiltro() { const k = norm($('#gq').value.trim()); gGlobal.filtra(k || resalta !== null ? n => (!k || norm(n.nombre).includes(k)) && (resalta === null || (n.nota && grupoDe(n.nota) === resalta)) : null); }
   function pintaGlobal() {
-    const { nodos: ns, aristas: ar, notas: k } = filtrado(), f = leeFiltros(), na = activos(f);
-    gGlobal.pon(ns, ar, null); $('#g-vacio').hidden = !!ns.length; $('#g-vacio').textContent = notas.size ? 'Ninguna nota cumple los filtros.' : 'El mapa aparecerá cuando crees notas.';
+    pintaForma(); const fl = filtrado(), cen = porNiv() && centroG(); let { nodos: ns, aristas: ar, notas: k } = fl, j = null;
+    if (cen) { const v = new Set(ns.map(n => n.id)); j = porNiveles(cen, +$('#g-prof').value, x => v.has(x)); ns = j.nodos; ar = j.aristas; k = ns.filter(n => n.nota).length; }
+    const f = leeFiltros(), na = activos(f);
+    gGlobal.pon(ns, ar, cen || null, j && j.forma); $('#g-vacio').hidden = !!ns.length; $('#g-vacio').textContent = notas.size ? 'Ninguna nota cumple los filtros.' : 'El mapa aparecerá cuando crees notas.';
     $('#g-fil').textContent = na ? 'Filtros · ' + na : 'Filtros'; $('#g-fil').classList.toggle('primary', !!na);
     if (!$('#filtros').hidden) { pintaFiltros(); const tot = f.arch ? notas.size : activas(); $('#f-n').textContent = k === tot ? `${k} notas` : `${k} de ${tot} notas`; }
     const gr = [...new Set(ns.filter(n => n.nota).map(n => grupoDe(n.nota)))].sort(orden); if (!gr.includes(resalta)) resalta = null; ponFiltro();

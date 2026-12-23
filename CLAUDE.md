@@ -32,6 +32,8 @@ Sin backend, sin build.
   (`EditorUi.installMessageHandler`, `Graph.getAbsoluteUrl`): comprobarlo al actualizar draw.io.
 - **Mapas** — `grafoTodo()` calcula nodos y aristas (con memoria por `sello`); `creaGrafo()` es el lienzo con las
   fuerzas y los gestos, usado por el mapa local y el global.
+- **Mapa por niveles** — `parentesco()` (quién está encima de quién), `porNiveles()` (anillos y posiciones) y el cuarto
+  argumento de `pon()` en `creaGrafo()`, que pinta posiciones fijas en vez de fuerzas.
 - **Filtros del mapa** — `leeFiltros()`, `filtrado()` y `pintaFiltros()`; se recuerdan por carpeta abierta.
 - **Mover** — `mueve()` sirve para notas, adjuntos y carpetas; el arrastre va con eventos de puntero, no con el de HTML5.
 - **Notas de carpeta** — `rutaDeCar()`, `notaDeCar()`, `esDeCar()`; no salen como nota en la lista, sino en su carpeta.
