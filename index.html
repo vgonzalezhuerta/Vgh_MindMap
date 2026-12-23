@@ -180,14 +180,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   <section id="nota" aria-label="Nota"></section>
   <aside id="panel" aria-label="Relaciones">
     <div class="cabg"><button class="btn ico enmapa" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><h3>Mapa de la nota</h3><label class="check">Distancia <select id="prof"><option>1</option><option>2</option><option>3</option></select></label></div>
-    <div style="margin-top:8px"><span class="seg" role="group" aria-label="Forma del mapa"><button data-forma="libre" aria-pressed="true">Libre</button><button data-forma="niveles" aria-pressed="false">Niveles</button></span></div>
+    <div style="margin-top:8px"><span class="seg" role="group" aria-label="Forma del mapa"><button data-forma="libre" aria-pressed="false">Libre</button><button data-forma="niveles" aria-pressed="true">Niveles</button></span></div>
     <div class="lienzo"><canvas id="cv-local" role="img" aria-label="Mapa de la nota y sus relaciones; las mismas relaciones están en las listas siguientes"></canvas></div>
     <p class="hint solojer" style="margin:6px 0 0" hidden><b>Arriba</b>, su carpeta y las notas que la enlazan. <b>Abajo</b>, lo que contiene o enlaza. <b>A los lados</b>, enlace en los dos sentidos.</p>
     <div id="rels"></div>
   </aside>
   <section id="global" aria-label="Mapa global">
     <div class="barra"><button class="btn ico enmapa" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><input type="search" id="gq" placeholder="Resaltar en el mapa" aria-label="Resaltar en el mapa" style="flex:1;min-width:140px;width:auto">
-      <span class="seg" role="group" aria-label="Forma del mapa"><button data-forma="libre" aria-pressed="true">Libre</button><button data-forma="niveles" aria-pressed="false">Niveles</button></span><label class="check solojer" hidden>Niveles <select id="g-prof"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+      <span class="seg" role="group" aria-label="Forma del mapa"><button data-forma="libre" aria-pressed="false">Libre</button><button data-forma="niveles" aria-pressed="true">Niveles</button></span><label class="check solojer" hidden>Niveles <select id="g-prof"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
       <button class="btn ico" id="g-fil" aria-expanded="false" aria-controls="filtros">Filtros</button>
       <button class="btn ico" id="g-enc">Encuadrar</button></div>
     <div class="lienzo"><canvas id="cv-global" role="img" aria-label="Mapa global de notas; todas están también en la lista de notas"></canvas><div class="vacio" id="g-vacio" hidden></div><div id="ficha" hidden></div><div id="filtros" role="group" aria-label="Filtros del mapa" hidden></div></div>
@@ -224,7 +224,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v13'; // la misma que en sw.js
+  const VERSION = 'mindmap-v14'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -1120,15 +1120,19 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
         else { cx.fillStyle = n.tipo === 'tag' || n.tipo === 'diag' ? col['--muted'] : col[n.color]; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = col['--panel']; cx.stroke(); }
         if (n.id === centro || n.id === foco) { cx.beginPath(); cx.arc(x, y, r + 3, 0, 7); cx.lineWidth = 2; cx.strokeStyle = col['--fg']; cx.stroke(); }
       }
-      // Rótulos por importancia; el que pisaría a otro no se pinta.
-      const cajas = [], pr = n => (n.id === foco ? 1e6 : 0) + (n.id === centro ? 1e5 : 0) + (viv && viv.has(n.id) ? 1e4 : 0) + (filtro && filtro(n) ? 1e3 : 0) + n.g;
-      cx.textAlign = 'center'; cx.textBaseline = 'top'; cx.lineJoin = 'round'; let puestos = 0;
+      // Rótulos: todas las bolas visibles llevan el suyo. Por importancia, cada uno busca un hueco alrededor de su bola
+      // (debajo, encima, a los lados y más lejos); si no hay ninguno libre, va debajo aunque pise a otro.
+      const cajas = [], pr = n => (n.id === foco ? 1e6 : 0) + (n.id === centro ? 1e5 : 0) + (on(n) ? 1e4 : 0) + n.g;
+      const pisa = c => cajas.some(b => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]), dentro = c => c[0] >= 0 && c[1] >= 0 && c[2] <= W && c[3] <= H;
+      cx.textAlign = 'center'; cx.textBaseline = 'top'; cx.lineJoin = 'round';
       for (const n of [...N].sort((a, b) => pr(b) - pr(a))) {
-        if (puestos > 250) break; const x = X(n.p), y = Y(n.p) + Math.max(3, n.r * esc2) + 4; if (x < 0 || y < 0 || x > W || y > H || !on(n)) continue;
+        const x = X(n.p), y = Y(n.p), r = Math.max(3, n.r * esc2); if (x < -r || y < -r || x > W + r || y > H + r) continue; // la bola no se ve
         const fuerte = n.id === centro || n.id === foco; cx.font = `${fuerte ? 600 : 400} 12px system-ui,Roboto,sans-serif`;
-        const s = n.nombre.length > 28 && !fuerte ? n.nombre.slice(0, 27) + '…' : n.nombre, w = cx.measureText(s).width / 2 + 3, c = [x - w, y - 1, x + w, y + 15];
-        if (!fuerte && cajas.some(b => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) continue; cajas.push(c); puestos++;
-        cx.globalAlpha = 1; cx.lineWidth = 3; cx.strokeStyle = col['--panel']; cx.strokeText(s, x, y); cx.fillStyle = n.tipo === 'nota' ? col['--fg'] : col['--muted']; cx.fillText(s, x, y);
+        const s = n.nombre.length > 28 && !fuerte ? n.nombre.slice(0, 27) + '…' : n.nombre, w = cx.measureText(s).width / 2 + 3;
+        const sitios = [[x, y + r + 4], [x, y - r - 18], [x + r + 4 + w, y - 7], [x - r - 4 - w, y - 7], [x, y + r + 20], [x, y - r - 34], [x + r + 4 + w, y + 9], [x - r - 4 - w, y + 9], [x + r + 4 + w, y - 23], [x - r - 4 - w, y - 23]];
+        const caja = ([a, b]) => [a - w, b - 1, a + w, b + 15], libres = sitios.filter(p => dentro(caja(p)));
+        const [lx, ly] = libres.find(p => !pisa(caja(p))) || libres[0] || sitios[0]; cajas.push(caja([lx, ly]));
+        cx.globalAlpha = on(n) ? 1 : .35; cx.lineWidth = 3; cx.strokeStyle = col['--panel']; cx.strokeText(s, lx, ly); cx.fillStyle = n.tipo === 'nota' ? col['--fg'] : col['--muted']; cx.fillText(s, lx, ly);
       }
       cx.globalAlpha = 1;
     }
@@ -1163,7 +1167,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     cv.addEventListener('pointerleave', () => { if (sobre) { sobre = null; pide(); } });
     return { pon, encuadra: () => { auto = true; encuadra(); pide(); }, filtra: f => { filtro = f; pide(); }, suelta: () => { fijo = null; op.elige && op.elige(null); pide(); }, olvida: () => { posL.clear(); posJ.clear(); N = []; A = []; pon.firma = null; fijo = null; }, nodos: () => N.map(n => ({ id: n.id, nombre: n.nombre, x: n.p.x * t.k + t.x, y: n.p.y * t.k + t.y })) };
   }
-  const porNiv = () => ls('forma') === 'niveles';
+  const porNiv = () => ls('forma') !== 'libre'; // por defecto, círculos concéntricos
   const centroG = () => { if (actual) return 'n:' + actual.ruta; const k = new Map(); for (const e of grafoTodo().aristas) for (const x of [e.a, e.b]) k.set(x, (k.get(x) || 0) + 1); const n = [...notas.values()].filter(n => !esArch(n.ruta)).sort((a, b) => (k.get('n:' + b.ruta) || 0) - (k.get('n:' + a.ruta) || 0))[0]; return n ? 'n:' + n.ruta : null; };
   const enCentro = n => porNiv() && n.tipo === 'nota' && n.id !== centroG(), centraEn = n => { gGlobal.suelta(); ve({ vista: 'global', ruta: n.nota.ruta }); };
   document.querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { ls('forma', b.dataset.forma); gGlobal.suelta(); if (vista === 'global') pintaGlobal(); else pintaPanel(); });
