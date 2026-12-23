@@ -2,6 +2,7 @@
 *.md
 !/README.md
 !/CLAUDE.md
+!/specs/**/*.md
 papelera/
 .obsidian/
 .DS_Store
