@@ -3,6 +3,16 @@
 App de una sola página, al estilo de Obsidian: notas Markdown enlazadas con un mapa por nota y otro global.
 Sin backend, sin build.
 
+## Especificación y política
+
+- **Especificación única de la app**: [specs/001-mindmap/spec.md](specs/001-mindmap/spec.md) (Spec Kit). Cada cambio
+  nuevo se añade ahí como historias y requisitos; no se crea una spec por cambio. Leerla antes de planificar o cambiar
+  la app, y actualizarla con cada cambio.
+- **Política común de gobernanza** (manda sobre las reglas de este archivo si chocan): en el PC de trabajo,
+  `C:\WD\VGH_IA_Governance\constitution.md`; en otros entornos, el repo privado
+  <https://github.com/GonMarCompany/VGH_IA_Governance> (`constitution.md`). No copiarla aquí. Si no se puede leer,
+  decirlo y no dar por cumplidos sus requisitos.
+
 ## Restricciones
 
 1. Se usa desde Chrome en Android sobre una carpeta local, y desde escritorio.
