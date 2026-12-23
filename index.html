@@ -101,7 +101,7 @@ input[type=search],.field input{width:100%;min-width:0;padding:8px 10px;border:1
 .zona-d{position:absolute;padding:0;border:0;background:none;border-radius:4px;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent);cursor:pointer}.zona-d:hover,.zona-d:focus-visible{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:0 0 0 2px var(--accent)}
 .diag>img{display:block}.leer img[data-diag]{background:#fff;max-height:80vh;padding:8px;cursor:pointer}.leer img[data-diag]:hover{outline:2px solid var(--accent)}
 .diag{position:relative;display:inline-block;max-width:100%}.diag>[data-dgm]{position:absolute;z-index:1;top:6px;right:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 10px;font-weight:700}
-.fd{display:flex;align-items:center}.fd .it{flex:1;min-width:0}.fd>button:last-child{border:0;background:none;color:var(--muted);padding:6px 10px;border-radius:6px;font-weight:700}.fd>button:last-child:hover{background:var(--bg)}
+.fd{display:flex;align-items:center}span.it{cursor:default}.fd .it{flex:1;min-width:0}.fd>button:last-child{border:0;background:none;color:var(--muted);padding:6px 10px;border-radius:6px;font-weight:700}.fd>button:last-child:hover{background:var(--bg)}
 #arbol{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #arbol.arrastra *{cursor:grabbing!important}#arbol.destino{box-shadow:inset 0 0 0 2px var(--accent)}#arbol details.destino{background:var(--accent-soft);border-radius:8px;box-shadow:inset 0 0 0 2px var(--accent)}
 #arbol>details[data-c=archived]{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}#arbol .llevado{opacity:.4}
@@ -220,7 +220,20 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v11'; // la misma que en sw.js
+  const VERSION = 'mindmap-v12'; // la misma que en sw.js
+  // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
+  let montes = [];
+  const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
+  const raizV = r => { const m = monteDe(r); return m ? '@' + m.n : ''; }, enV = (v, r) => v && r ? v + '/' + r : v || r, sinV = r => { const v = raizV(r); return v ? r.slice(v.length + 1) : r; };
+  const esMonte = c => !!monteDe(c) && !c.includes('/'), limpiaNom = x => x.normalize('NFC').replace(/[\\/:*?"<>|#^\[\]@.\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() || 'Notas';
+  const nomPrinc = () => { let v = ls('nombre:' + root.name) || limpiaNom(root.name); while (montes.some(m => clave(m.n) === clave(v))) v += ' 2'; return v; }, nomV = v => v ? v.slice(1) : nomPrinc();
+  const papDe = r => enV(raizV(r), PAPELERA);
+  // Destino de un enlace → {v: carpeta a la que apunta, r: ruta dentro de ella, ex: si la nombra con @}.
+  function destinoV(d, desde) {
+    const m = /^@([^/]+)(?:\/(.*))?$/.exec(d);
+    if (m) { const k = clave(m[1]), o = montes.find(x => clave(x.n) === k); if (o) return { v: '@' + o.n, r: m[2] || '', ex: true }; if (montes.length && k === clave(nomPrinc())) return { v: '', r: m[2] || '', ex: true }; }
+    return { v: raizV(desde.ruta), r: d, ex: false };
+  }
   let diags = new Map(); // diagrama → {mod, links: [{tipo:'md', destino, crudo}]}: enlaces de sus formas a archivos de la carpeta
   let dirs = new Set(); // carpetas que existen en el disco, también las vacías
   let actual = null, vista = 'lista', modo = 'leer', sello = 0;
@@ -296,8 +309,8 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     porClave = new Map(); porNombre = new Map(); adjNombre = new Map();
     for (const n of notas.values()) { const k = clave(sinMd(n.ruta)); porClave.set(k, n); const b = base(k); if (!porNombre.has(b)) porNombre.set(b, []); porNombre.get(b).push(n); }
     for (const l of porNombre.values()) l.sort((a, b) => esArch(a.ruta) - esArch(b.ruta) || a.ruta.length - b.ruta.length || orden(a.ruta, b.ruta));
-    for (const r of adjuntos.keys()) { const b = clave(base(r)); if (!adjNombre.has(b) || (esArch(adjNombre.get(b)) && !esArch(r))) adjNombre.set(b, r); }
-    carNombre = new Map(); for (const c of [...carpetas()].sort((a, b) => b.length - a.length)) if (!esArch(c)) carNombre.set(clave(base(c)), c);
+    for (const r of adjuntos.keys()) { const b = clave(base(r)); const k = clave(raizV(r)) + '\n' + b; if (!adjNombre.has(k) || (esArch(adjNombre.get(k)) && !esArch(r))) adjNombre.set(k, r); }
+    carNombre = new Map(); for (const c of [...carpetas()].sort((a, b) => b.length - a.length)) if (!esArch(c) && !esMonte(c)) carNombre.set(clave(raizV(c)) + '\n' + clave(base(c)), c);
     sello++;
   }
   function une(carpeta, rel, estricto) { // resuelve ./ y ../; en estricto, salirse de la carpeta principal no vale
@@ -306,30 +319,36 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     return p.join('/');
   }
   function resuelve(l, desde) {
-    const d = clave(sinMd(l.destino)), c = clave(carpetaDe(desde.ruta));
-    if (l.tipo === 'md' || /^\.\.?\//.test(d)) { const n = porClave.get(une(c, d)); if (n) return n; }
+    const q = destinoV(sinMd(l.destino), desde), V = clave(q.v), d = clave(q.r), c = clave(carpetaDe(sinV(desde.ruta))), suya = n => raizV(n.ruta) === q.v;
+    if (q.ex && !d) return porClave.get(clave(enV(q.v, nomV(q.v)))) || null; // [[@Trabajo]]: la nota de esa carpeta
+    if (!q.ex && (l.tipo === 'md' || /^\.\.?\//.test(d))) { const n = porClave.get(enV(V, une(c, d))); if (n) return n; }
     const limpio = une('', d);
-    if (limpio.includes('/')) {
-      if (porClave.has(limpio)) return porClave.get(limpio);
-      return (porNombre.get(base(limpio)) || []).find(n => clave(sinMd(n.ruta)).endsWith('/' + limpio)) || null;
-    }
-    const l2 = porNombre.get(limpio) || [];
-    return l2.find(n => clave(carpetaDe(n.ruta)) === c) || l2[0] || null;
+    if (q.ex || limpio.includes('/')) { const n = porClave.get(enV(V, limpio)); if (n) return n; }
+    if (limpio.includes('/')) return (porNombre.get(base(limpio)) || []).find(n => suya(n) && clave(sinMd(sinV(n.ruta))).endsWith('/' + limpio)) || null;
+    const l2 = (porNombre.get(limpio) || []).filter(suya);
+    return (!q.ex && l2.find(n => clave(carpetaDe(sinV(n.ruta))) === c)) || l2[0] || null;
   }
   function resuelveAdj(d, desde) {
-    for (const r of [une(carpetaDe(desde.ruta), d), une('', d)]) if (adjuntos.has(r)) return r;
-    return adjNombre.get(clave(base(d))) || null;
+    const q = destinoV(d, desde); if (!q.r) return null;
+    for (const r of q.ex ? [enV(q.v, une('', q.r))] : [enV(q.v, une(carpetaDe(sinV(desde.ruta)), q.r)), enV(q.v, une('', q.r))]) if (adjuntos.has(r)) return r;
+    return adjNombre.get(clave(q.v) + '\n' + clave(base(q.r))) || null;
   }
   const esAdjunto = l => EXT_ADJ.test(l.destino);
-  const destinoAdj = (r, desde) => resuelveAdj(base(r), desde) === r ? base(r) : r;
-  const rutaFantasma = (l, desde) => { const c = l.tipo === 'wiki' && !l.destino.includes('/') && carNombre.get(clave(sinMd(l.destino))); return c ? sinMd(rutaDeCar(c)) : sinMd(l.tipo === 'md' || /^\.\.?\//.test(l.destino) ? une(carpetaDe(desde.ruta), l.destino) : une('', l.destino)); };
+  const conArroba = (r, desde) => raizV(r) === raizV(desde.ruta) ? sinV(r) : `@${nomV(raizV(r))}/${sinV(r)}`;
+  const destinoAdj = (r, desde) => resuelveAdj(base(r), desde) === r ? base(r) : conArroba(r, desde);
+  function rutaFantasma(l, desde) {
+    const q = destinoV(l.destino, desde); if (q.ex && !q.r) return enV(q.v, nomV(q.v)); if (!q.ex && /^@[^/]+\//.test(l.destino)) return sinMd(l.destino); // carpeta que la app no conoce
+    const c = (l.tipo === 'wiki' || q.ex) && !q.r.includes('/') && carNombre.get(clave(q.v) + '\n' + clave(sinMd(q.r))); if (c) return sinMd(rutaDeCar(c));
+    return enV(q.v, sinMd(!q.ex && (l.tipo === 'md' || /^\.\.?\//.test(q.r)) ? une(carpetaDe(sinV(desde.ruta)), q.r) : une('', q.r)));
+  }
   // El texto más corto que, escrito en `desde`, lleva a `n`.
-  function destinoWiki(n, desde) { return resuelve({ tipo: 'wiki', destino: nombre(n) }, desde) === n ? nombre(n) : sinMd(n.ruta); }
+  function destinoWiki(n, desde) { return resuelve({ tipo: 'wiki', destino: nombre(n) }, desde) === n ? nombre(n) : sinMd(conArroba(n.ruta, desde)); }
   function destinoMd(n, desde, viejo) {
+    const otra = raizV(n.ruta) !== raizV(desde.ruta);
     const a = carpetaDe(desde.ruta) ? carpetaDe(desde.ruta).split('/') : [], b = n.ruta.split('/');
     while (a.length && b.length > 1 && a[0] === b[0]) { a.shift(); b.shift(); }
-    const rel = '../'.repeat(a.length) + b.join('/'), h = viejo.replace(/^<|>$/g, '').indexOf('#');
-    return rel.split('/').map(x => encodeURIComponent(x).replace(/[()]/g, c => '%' + c.charCodeAt(0).toString(16))).join('/') + (h < 0 ? '' : viejo.replace(/^<|>$/g, '').slice(h).replace(/ /g, '%20'));
+    const rel = otra ? conArroba(n.ruta, desde) : '../'.repeat(a.length) + b.join('/'), h = viejo.replace(/^<|>$/g, '').indexOf('#');
+    return rel.split('/').map(x => encodeURIComponent(x).replace(/[()]/g, c => '%' + c.charCodeAt(0).toString(16))).join('/').replace(/^%40/, '@') + (h < 0 ? '' : viejo.replace(/^<|>$/g, '').slice(h).replace(/ /g, '%20'));
   }
 
   /* ---------- Markdown → HTML (todo el texto pasa por esc) ---------- */
@@ -417,10 +436,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 
   /* ---------- carpeta (File System Access API) ---------- */
   function idb() { return new Promise((res, rej) => { const r = indexedDB.open('mindmap-fs', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+  async function guardaMontes() { try { const d = await idb(); d.transaction('h', 'readwrite').objectStore('h').put(montes.map(m => ({ n: m.n, h: m.h })), 'montes'); } catch (e) { setStatus('No se pudo recordar la lista de carpetas: ' + e.message, true); } }
+  async function recuerdaMontes() { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('h').objectStore('h').get('montes'); q.onsuccess = () => r((q.result || []).map(m => ({ ...m, ok: false }))); q.onerror = () => r([]); }); } catch (e) { return []; } }
   async function rememberRoot(h) { try { const d = await idb(); d.transaction('h', 'readwrite').objectStore('h').put(h, 'root'); } catch (e) { } }
   async function recallRoot() { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('h').objectStore('h').get('root'); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; } }
   async function permiso(h, pedir) { const mode = 'readwrite'; if (await h.queryPermission({ mode }) === 'granted') return true; return !!pedir && (await h.requestPermission({ mode })) === 'granted'; }
-  async function dirDe(ruta, crear) { let d = root; const p = ruta.split('/'); for (const x of p.slice(0, -1)) d = await d.getDirectoryHandle(x, { create: !!crear }); return [d, p[p.length - 1]]; }
+  function origen(ruta) { const m = monteDe(ruta); if (!m) return [root, ruta]; if (!m.ok) throw new Error(`la carpeta «@${m.n}» no está abierta`); return [m.h, sinV(ruta)]; } // → [handle, ruta dentro]
+  const permisoDe = ruta => permiso(origen(ruta)[0], false);
+  async function dirDe(ruta, crear) { const [r0, dentro] = origen(ruta); let d = r0; const p = dentro.split('/'); for (const x of p.slice(0, -1)) d = await d.getDirectoryHandle(x, { create: !!crear }); return [d, p[p.length - 1]]; }
   async function lee(ruta) { const [d, n] = await dirDe(ruta); return (await d.getFileHandle(n)).getFile(); }
   async function leeSiHay(ruta) { try { return await lee(ruta); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; } }
   async function escribe(ruta, data) { const [d, n] = await dirDe(ruta, true); const fh = await d.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(data); await w.close(); return fh.getFile(); }
@@ -436,21 +459,25 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     try {
       const h = await window.showDirectoryPicker({ mode: 'readwrite', id: 'mindmap', startIn: 'documents' });
       if (root) { await vacia(); if (haySucias()) { setStatus('Hay cambios sin guardar; no cambio de carpeta hasta poder guardarlos.', true); return; } }
-      await rememberRoot(h); await abre(h);
+      const mal = await choca(h, true); if (mal) return setStatus(mal, true);
+      await rememberRoot(h); await abre(h, true);
     } catch (e) { if (e.name !== 'AbortError') setStatus('No se pudo abrir la carpeta: ' + e.message, true); }
     finally { eligiendo = false; }
   }
   async function recorre() { // rutas de la carpeta → handles
     const md = [], adj = new Map(), cs = new Set();
-    async function dir(d, pre) {
+    async function dir(d, pre, raiz) {
       const subs = [];
       for await (const [n, h] of d.entries()) {
-        if (n.startsWith('.') || (!pre && (clave(n) === PAPELERA || n === 'repaso.json'))) continue;
+        if (n.startsWith('.') || (raiz && (clave(n) === PAPELERA || n === 'repaso.json' || (!pre && monteDe(n))))) continue;
         if (h.kind === 'directory') { cs.add(pre + n); subs.push(dir(h, pre + n + '/')); } else if (/\.md$/i.test(n)) md.push([pre + n, h]); else if (EXT_ADJ.test(n)) adj.set(pre + n, h);
       }
       await Promise.all(subs);
     }
-    await dir(root, ''); return { md, adj, cs };
+    await dir(root, '', true);
+    for (const m of montes) if (m.ok) try { await dir(m.h, `@${m.n}/`, true); cs.add('@' + m.n); } catch (e) { // sin ella, el resto sigue
+      m.ok = false; const suyo = r => r.startsWith(`@${m.n}/`); for (let i = md.length - 1; i >= 0; i--) if (suyo(md[i][0])) md.splice(i, 1); for (const r of adj.keys()) if (suyo(r)) adj.delete(r); for (const c of cs) if (suyo(c)) cs.delete(c); setStatus(`No se pudo leer la carpeta «@${m.n}»: ${e.message}`, true); }
+    return { md, adj, cs };
   }
   const plano = t => t.replace(/\r\n?/g, '\n');
   // Lee la carpeta entera la primera vez; después, solo los archivos cuya fecha ha cambiado.
@@ -480,10 +507,11 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     return cambios;
   }
   let ultimaLectura = 0;
-  async function abre(h) {
+  async function abre(h, pedir) {
     root = h; notas = new Map(); adjuntos = new Map(); diags = new Map(); dirs = new Set(); mudadas.clear(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
     gGlobal.olvida(); gLocal.olvida();
     setSync('Leyendo…'); setStatus('');
+    montes = await recuerdaMontes(); for (const m of montes) m.ok = await permiso(m.h, pedir).catch(() => false);
     try { await enCola(carga); } catch (e) { root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; }
     ultimaLectura = Date.now(); setSync(`${activas()} notas`);
     $('#inicio').hidden = true; $('#app').hidden = $('#ir').hidden = $('#pest').hidden = $('#ajustes').hidden = $('#irglobal').hidden = false;
@@ -496,6 +524,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (!root) return;
     try {
       if (!(await permiso(root, avisa))) { if (avisa) setStatus('Sin permiso no puedo leer la carpeta.', true); return; }
+      for (const m of montes) m.ok = await permiso(m.h, avisa).catch(() => false);
       await vacia(); const c = await enCola(carga); ultimaLectura = Date.now();
       if (c) pinta(true); if (avisa) flash(c ? 'Carpeta releída: había cambios.' : 'Carpeta releída: todo al día.');
       if (!haySucias()) setSync(`${activas()} notas`);
@@ -513,7 +542,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   // Dentro de la cola. Si el archivo cambió fuera, manda lo del disco y lo de pantalla se guarda en una copia «(conflicto …)».
   async function escribeNota(n) {
     if (!n.sucio || n.borrada) return;
-    if (!(await permiso(root, false))) throw new Error('el navegador ha retirado el permiso de escritura; pulsa «Releer carpeta» en Ajustes');
+    if (!(await permisoDe(n.ruta))) throw new Error('el navegador ha retirado el permiso de escritura; pulsa «Releer carpeta» en Ajustes');
     const f = await leeSiHay(n.ruta);
     if (f && f.lastModified !== n.mod) {
       const cr = await f.text(), t = plano(cr);
@@ -542,16 +571,21 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       if (/[\\:*?"<>|#^\[\]\u0000-\u001f]/.test(x)) throw new Error('El nombre no puede llevar \\ : * ? " < > | # ^ [ ]');
       if (/^\.|\.$/.test(x)) throw new Error('El nombre no puede empezar ni acabar en punto.');
     }
-    if (p.length > 1 && clave(p[0]) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.');
+    if (p[0][0] === '@') {
+      const m = monteDe(p[0]); if (m) { if (!m.ok) throw new Error(`La carpeta «@${m.n}» no está abierta. Ábrela en la lista de notas.`); if (p.length < 2) throw new Error(`Escribe un nombre detrás de @${m.n}/`); p[0] = '@' + m.n; }
+      else if (p.length > 1 && clave(p[0].slice(1)) === clave(nomPrinc())) p.shift();
+      else if (p.length > 1 && !carpetas().some(c => clave(c) === clave(p[0]))) throw new Error(`No hay ninguna carpeta «${p[0]}» en la app. Añádela en ⚙.`);
+    }
+    if (p.length > (monteDe(p[0]) ? 2 : 1) && clave(p[monteDe(p[0]) ? 1 : 0]) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.');
     // Si la carpeta ya existe con otras mayúsculas, se usa la que hay.
     const dir = p.slice(0, -1).join('/'), igual = dir && carpetas().find(c => clave(c) === clave(dir));
     return (dir ? (igual || dir) + '/' : '') + p[p.length - 1] + '.md';
   }
   // Archivo: carpeta `archived` en la principal, con las mismas subcarpetas que tenía cada cosa.
-  const ARCH = 'archived', esArch = r => clave(r) === ARCH || clave(r).startsWith(ARCH + '/'), sinArch = r => esArch(r) ? r.slice(ARCH.length + 1) : r;
-  const raizArch = () => [...dirs].find(c => clave(c) === ARCH) || ARCH, activas = () => [...notas.keys()].filter(r => !esArch(r)).length;
+  const ARCH = 'archived', esRaizArch = c => clave(sinV(c)) === ARCH, esArch = r => esRaizArch(r) || clave(sinV(r)).startsWith(ARCH + '/'), sinArch = r => esArch(r) ? enV(raizV(r), sinV(r).slice(ARCH.length + 1)) : r;
+  const raizArch = v => [...dirs].find(c => esRaizArch(c) && raizV(c) === v) || enV(v, ARCH), activas = () => [...notas.keys()].filter(r => !esArch(r)).length;
   // Nota de una carpeta: la de dentro con su mismo nombre (Física/Física.md), como los complementos «folder notes» de Obsidian.
-  const rutaDeCar = c => `${c}/${base(c)}.md`, notaDeCar = c => porClave.get(clave(sinMd(rutaDeCar(c)))) || null, esDeCar = r => { const c = carpetaDe(r); return !!c && clave(sinMd(base(r))) === clave(base(c)); };
+  const rutaDeCar = c => `${c}/${esMonte(c) ? nomV(raizV(c)) : base(c)}.md`, notaDeCar = c => porClave.get(clave(sinMd(rutaDeCar(c)))) || null, esDeCar = r => { const c = carpetaDe(r); return !!c && clave(rutaDeCar(c)) === clave(r); };
   let carNombre = new Map(); // nombre de carpeta → su ruta, para que [[Física]] cree la nota en su sitio
   const conPadres = c => { const r = []; while (c) { r.push(c); c = carpetaDe(c); } return r; };
   const carpetas = () => [...new Set([...dirs, ...[...notas.keys(), ...adjuntos.keys()].flatMap(r => conPadres(carpetaDe(r)))])].sort(orden);
@@ -587,13 +621,15 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let diagPend = []; // [diagrama, Map viejo → nuevo]: lo prepara traslada() y lo escribe guardaTocadas()
   // Cambia rutas en memoria (`a`: ruta vieja → nueva) y reescribe los enlaces que dejarían de llevar al mismo sitio.
   // Es síncrono a propósito: así no se cuela una pulsación del editor entre medias. Devuelve las notas tocadas.
-  function traslada(a) {
+  // `entre` se ejecuta en medio: sirve para cambiar el nombre @ de una carpeta.
+  function traslada(a, entre) {
     for (const r of a.values()) conPadres(carpetaDe(r)).forEach(c => dirs.add(c));
     const lleva = (l, x) => resuelve(l, x) || (esAdjunto(l) ? resuelveAdj(l.destino, x) : null), ruta = d => typeof d === 'string' ? d : d.ruta;
-    const exacto = (l, x, r) => clave(une(carpetaDe(x.ruta), sinMd(l.destino), true)) === clave(sinMd(r));
+    const exacto = (l, x, r) => { const q = destinoV(sinMd(l.destino), x); return clave(enV(q.v, q.ex ? une('', q.r) : une(carpetaDe(sinV(x.ruta)), q.r, true))) === clave(sinMd(r)); };
     for (const [v, r] of a) mudadas.set(v, r);
     const previo = [...notas.values()].map(x => [x, x.links.map(l => { const d = lleva(l, x); return d && { d, vieja: ruta(d), ex: l.tipo === 'md' && exacto(l, x, ruta(d)) }; })]);
     const previoD = [...diags].map(([r, d]) => [r, d.links.map(l => [l, apuntado(l, r)]).filter(x => x[1]).map(([l, d]) => [l, d, ruta(d)])]);
+    if (entre) entre();
     for (const n of [...notas.values()]) if (a.has(n.ruta)) { notas.delete(n.ruta); n.ruta = a.get(n.ruta); }
     diags = new Map([...diags].map(([r, d]) => [a.get(r) || r, d])); notas = new Map(previo.map(([x]) => [x.ruta, x]));
     adjuntos = new Map([...adjuntos].map(([r, h]) => [a.get(r) || r, h])); for (const r of a.keys()) urls.delete(r);
@@ -609,7 +645,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       if (hay && s !== x.txt) { x.txt = s; x.sucio = true; analiza(x); tocadas.push(x); if (x === actual) ponTexto(); }
     }
     for (const [v, ls0] of previoD) {
-      const r = a.get(v) || v, m = new Map(); for (const [l, d, vieja] of ls0) { if (!a.has(vieja) && r === v) continue; const c = destinoDiag(typeof d === 'string' ? a.get(d) || d : d.ruta, r, l.crudo); if (c !== l.crudo) m.set(l.crudo, c); }
+      const r = a.get(v) || v, m = new Map(); for (const [l, d, vieja] of ls0) { if (!entre && !a.has(vieja) && r === v) continue; const c = destinoDiag(typeof d === 'string' ? a.get(d) || d : d.ruta, r, l.crudo); if (c !== l.crudo) m.set(l.crudo, c); }
       if (m.size) diagPend.push([r, m]);
     }
     return tocadas;
@@ -627,7 +663,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       await escribeNota(n);
       const vieja = n.ruta, soloMayus = clave(vieja) === clave(ruta), t = n.txt, data = n.crlf ? t.replace(/\n/g, '\r\n') : t; let g;
       if (soloMayus) { // en discos que no distinguen mayúsculas ambos nombres son el mismo archivo: con copia de por medio
-        const tmp = `${PAPELERA}/${sinMd(base(vieja))} (${marcaHora()}).md`; await escribe(tmp, data); await borraArchivo(vieja); g = await escribe(ruta, data); await borraArchivo(tmp);
+        const tmp = `${papDe(vieja)}/${sinMd(base(vieja))} (${marcaHora()}).md`; await escribe(tmp, data); await borraArchivo(vieja); g = await escribe(ruta, data); await borraArchivo(tmp);
       } else {
         if (await leeSiHay(ruta)) throw new Error('Ya hay un archivo con ese nombre en la carpeta; relee la carpeta.');
         g = await escribe(ruta, data); await borraArchivo(vieja);
@@ -636,7 +672,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       return guardaTocadas(traslada(new Map([[vieja, ruta]])));
     });
   }
-  async function carpeta(ruta, crear) { let d = root; for (const x of ruta.split('/').filter(Boolean)) d = await d.getDirectoryHandle(x, { create: !!crear }); return d; }
+  async function carpeta(ruta, crear) { let [d, dentro] = origen(ruta); for (const x of dentro.split('/').filter(Boolean)) d = await d.getDirectoryHandle(x, { create: !!crear }); return d; }
   async function hayCarpeta(ruta) { try { await carpeta(ruta); return true; } catch (e) { if (e.name === 'NotFoundError') return false; if (e.name === 'TypeMismatchError') return true; throw e; } }
   async function borraCarpeta(ruta) { await (await carpeta(carpetaDe(ruta))).removeEntry(base(ruta), { recursive: true }); }
   // Copia todo lo que haya dentro, también lo que la app no muestra. Devuelve [ruta relativa, handle, archivo].
@@ -659,11 +695,11 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     return enCola(async () => {
       if (de === a) return 0; const mayus = clave(de) === clave(a);
       if (clave(a).startsWith(clave(de) + '/')) throw new Error('No se puede meter una carpeta dentro de sí misma.');
-      if (clave(a) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.');
+      if (clave(sinV(a)) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.');
       if (!mayus && (await hayCarpeta(a) || carpetas().some(c => clave(c) === clave(a)))) throw new Error('Ya hay una carpeta con ese nombre.');
       for (const n of [...notas.values()]) await escribeNota(n);
       await carga(); let l;
-      if (mayus) { const tmp = `${PAPELERA}/${base(de)} (${marcaHora()})`; await copiaCarpeta(de, tmp); await borraCarpeta(de); l = await copiaCarpeta(tmp, a); await borraCarpeta(tmp); }
+      if (mayus) { const tmp = `${papDe(de)}/${base(de)} (${marcaHora()})`; await copiaCarpeta(de, tmp); await borraCarpeta(de); l = await copiaCarpeta(tmp, a); await borraCarpeta(tmp); }
       else try { l = await copiaCarpeta(de, a); } catch (e) { try { await borraCarpeta(a); } catch (_) { } throw new Error('No se pudo mover: ' + e.message + '. La carpeta original sigue intacta.'); }
       const m = new Map(l.map(([x]) => [de + '/' + x, a + '/' + x]));
       for (const [x, h, g] of l) { const n = notas.get(de + '/' + x); if (n) n.mod = g.lastModified; if (adjuntos.has(de + '/' + x)) adjuntos.set(de + '/' + x, h); }
@@ -675,7 +711,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   function borra(n) {
     return enCola(async () => {
-      const t = n.txt; await escribe(`${PAPELERA}/${nombre(n)} (${marcaHora()}).md`, n.crlf ? t.replace(/\n/g, '\r\n') : t);
+      const t = n.txt; await escribe(`${papDe(n.ruta)}/${nombre(n)} (${marcaHora()}).md`, n.crlf ? t.replace(/\n/g, '\r\n') : t);
       if (await leeSiHay(n.ruta)) await borraArchivo(n.ruta);
       n.borrada = true; n.sucio = false; notas.delete(n.ruta); if (actual === n) actual = null; indexa();
     });
@@ -694,7 +730,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   async function notaDeHoy() {
     if (abriendoHoy || !root || document.querySelector('dialog[open]')) return; abriendoHoy = true;
     try {
-      const f = dia(), c = carpetaDiario(), ruta = (c ? c + '/' : '') + f + '.md', busca = () => porClave.get(clave(sinMd(ruta))) || (porNombre.get(clave(f)) || [])[0]; let n = busca();
+      const f = dia(), c = carpetaDiario(), ruta = (c ? c + '/' : '') + f + '.md', busca = () => porClave.get(clave(sinMd(ruta))) || (porNombre.get(clave(f)) || []).find(x => raizV(x.ruta) === raizV(ruta)); let n = busca();
       if (!n && await enCola(() => leeSiHay(ruta))) { await relee(); n = busca(); } // la ha traído otro dispositivo y aún no se había leído
       const nueva = !n; if (nueva) { const t = new Date(f + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); n = crea(ruta); cambia(n, `# ${t[0].toUpperCase() + t.slice(1)}\n\n`); conPadres(c).forEach(x => dirs.add(x)); }
       $('#q').value = ''; ve({ vista: 'nota', ruta: n.ruta, modo: 'editar' }); const x = $('#txt'); if (x) { x.focus({ preventScroll: !nueva }); x.setSelectionRange(x.value.length, x.value.length); x.scrollTop = x.scrollHeight; }
@@ -708,14 +744,69 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     try { let n = notaDeCar(c); if (!n && await enCola(() => leeSiHay(rutaDeCar(c)))) { await relee(); n = notaDeCar(c); } const nueva = !n; if (nueva) n = creaNotaCar(c); ve({ vista: 'nota', ruta: n.ruta, modo: nueva ? 'editar' : 'leer' }); if (nueva) { const x = $('#txt'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }
     catch (e) { setStatus('No se pudo abrir la nota de la carpeta: ' + e.message, true); } finally { abriendoCar.delete(c); }
   }
-  function creaNotaCar(c) { const n = crea(rutaDeCar(c)); cambia(n, `# ${base(c)}\n\n`); return n; }
+  function creaNotaCar(c) { const n = crea(rutaDeCar(c)); cambia(n, `# ${nombre(n)}\n\n`); return n; }
+  /* ---------- carpetas añadidas ---------- */
+  async function choca(h, esPrincipal) { // no se admite la misma carpeta dos veces ni una dentro de otra
+    for (const [nom, o] of [...(esPrincipal || !root ? [] : [[nomPrinc(), root]]), ...(montes.length || !esPrincipal ? montes : await recuerdaMontes()).map(m => [m.n, m.h])]) {
+      if (await h.isSameEntry(o)) return `Esa carpeta ya está en la app: es «@${nom}».`;
+      if (await o.resolve(h)) return `Esa carpeta está dentro de «@${nom}», que ya está en la app.`; if (await h.resolve(o)) return `Esa carpeta contiene a «@${nom}», que ya está en la app.`;
+    }
+    return '';
+  }
+  function nombreValido(x, m) { // m: la carpeta que se renombra; null si es la principal; undefined si es nueva
+    const n = x.trim().replace(/^@/, '').normalize('NFC'); if (!n) throw new Error('Escribe un nombre.'); if (limpiaNom(n) !== n) throw new Error('El nombre no puede llevar \\ / : * ? " < > | # ^ [ ] @ ni puntos.');
+    if (montes.some(o => o !== m && clave(o.n) === clave(n)) || (m !== null && clave(n) === clave(nomPrinc()))) throw new Error(`Ya hay una carpeta con el nombre «@${n}».`);
+    if (carpetas().some(c => clave(c) === clave('@' + n) && !esMonte(c))) throw new Error(`Dentro de la carpeta principal ya hay una que se llama «@${n}».`); return n;
+  }
+  const campoNombre = v => `<div class="field"><label for="d-n">Nombre</label><input id="d-n" value="@${esc(v)}" autocomplete="off" autocapitalize="off"><span class="hint">Con él se enlazan sus notas desde otra carpeta: [[@Nombre/Nota]]</span></div>`;
+  async function anadeCarpeta() {
+    if (eligiendo) return; eligiendo = true; let h;
+    try { h = await window.showDirectoryPicker({ mode: 'readwrite', id: 'mindmap-otra', startIn: 'documents' }); const mal = await choca(h); if (mal) return setStatus(mal, true); }
+    catch (e) { if (e.name !== 'AbortError') setStatus('No se pudo abrir la carpeta: ' + e.message, true); return; } finally { eligiendo = false; }
+    let v = limpiaNom(h.name), i = 1; const b = v; while (montes.some(m => clave(m.n) === clave(v)) || clave(v) === clave(nomPrinc())) v = `${b} ${++i}`;
+    const d = dialogo(`<h2>Añadir «${esc(h.name)}»</h2>${campoNombre(v)}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Añadir</button></div>`), e = d.querySelector('#d-n'); e.focus(); e.setSelectionRange(1, e.value.length);
+    d.alEnviar(async () => { const n = nombreValido(e.value); if (!(await permiso(h, true))) throw new Error('Sin permiso no puedo leer la carpeta.'); await vacia(); montes.push({ n, h, ok: true }); await enCola(carga); await guardaMontes(); pinta(true); setSync(`${activas()} notas`); if (!hayError()) flash(`Añadida como «@${n}».`); });
+  }
+  async function abreMonte(m) {
+    if (!m) return; try { m.ok = await permiso(m.h, true); if (!m.ok) return setStatus(`Sin permiso no puedo leer «@${m.n}».`, true); setStatus(''); await enCola(carga); pinta(true); } catch (e) { m.ok = false; setStatus(`No se pudo abrir «@${m.n}»: ${e.message}`, true); }
+  }
+  function menuMonte(m) {
+    const c = '@' + m.n;
+    menu(c, [...(m.ok ? [[notaDeCar(c) ? 'Abrir su nota' : 'Crear su nota', () => abreNotaCar(c), 0, 'fn'], ['Nueva nota aquí', () => pideNueva(c + '/'), 0, 'nota'], ['Nuevo diagrama aquí', () => pideDiagramaSuelto('diagrama', c + '/'), 0, 'diag'], ['Nueva carpeta dentro', () => pideCarpeta(c + '/'), 0, 'dentro']] : [['Abrir', () => abreMonte(m), 0, 'abr']]), ['Cambiar nombre', () => pideNombre(m), 0, 'ren'], ['Quitar de la app', () => pideQuitar(m), 1, 'qui']]);
+  }
+  function pideNombre(m) { // null: la principal
+    const viejo = m ? m.n : nomPrinc(), cerradas = montes.filter(x => !x.ok).map(x => '@' + x.n);
+    const d = dialogo(`<h2>Cambiar nombre de «@${esc(viejo)}»</h2>${campoNombre(viejo)}<p class="hint">Es el nombre dentro de la app: la carpeta del disco no cambia. Los enlaces se corrigen solos.${cerradas.length ? ` Menos los de ${esc(cerradas.join(', '))}, que no está${cerradas.length > 1 ? 'n' : ''} abierta${cerradas.length > 1 ? 's' : ''}.` : ''}</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`), e = d.querySelector('#d-n'); e.focus(); e.setSelectionRange(1, e.value.length);
+    d.alEnviar(async () => {
+      const n = nombreValido(e.value, m); if (n === viejo) return; if (m && !m.ok) { m.n = n; await guardaMontes(); pinta(true); return; }
+      const suya = m && notaDeCar('@' + viejo); await vacia(); if (haySucias()) throw new Error('Hay notas sin guardar.');
+      await enCola(async () => {
+        const otro = r => m && (r === '@' + viejo || r.startsWith(`@${viejo}/`)) ? '@' + n + r.slice(viejo.length + 1) : r, a = new Map(); if (m) for (const r of [...notas.keys(), ...adjuntos.keys()]) if (otro(r) !== r) a.set(r, otro(r));
+        const l = traslada(a, () => { if (m) m.n = n; else ls('nombre:' + root.name, n); dirs = new Set([...dirs].map(otro)); }); dirs.delete('@' + viejo); if (m) dirs.add('@' + n);
+        const f = leeFiltros(); f.fuera = f.fuera.map(otro); guardaFiltros(); if (carpetaDiario()) ls(claveDiario(), otro(carpetaDiario())); indexa(); await guardaMontes(); await guardaTocadas(l);
+      });
+      if (suya) try { await renombra(suya, rutaDeCar('@' + n)); } catch (er) { setStatus('Nombre cambiado, pero no el de su nota: ' + er.message, true); }
+      if (actual) ls('ultima', actual.ruta); history.replaceState(estado(), ''); pinta(true); if (!hayError()) flash(`Ahora se llama «@${n}».`);
+    });
+  }
+  function pideQuitar(m) {
+    const den = r => r.startsWith(`@${m.n}/`), k = [...notas.values()].filter(x => !den(x.ruta) && x.links.some(l => { const d = resuelve(l, x); return d && den(d.ruta); })).length;
+    const d = dialogo(`<h2>¿Quitar «@${esc(m.n)}» de la app?</h2><p>No se borra ni se mueve ningún archivo: solo deja de verse aquí. Puedes volver a añadirla con el mismo nombre.</p>${k ? `<p>${k === 1 ? '1 nota de otra carpeta enlaza' : k + ' notas de otras carpetas enlazan'} con ella; mientras tanto esos enlaces no llevarán a ningún sitio.</p>` : ''}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Quitar</button></div>`);
+    d.alEnviar(async () => { await vacia(); if ([...notas.values()].some(n => n.sucio && den(n.ruta))) throw new Error('Tiene notas sin guardar.'); const h = actual; if (h && den(h.ruta)) actual = null; montes = montes.filter(x => x !== m); await guardaMontes(); await enCola(carga); if (h && !actual) ve({ vista: vista === 'global' ? 'global' : 'lista', ruta: null }, true); else pinta(true); flash(`«@${m.n}» ya no está en la app. Sus archivos siguen en su sitio.`); });
+  }
+  function noAbierta(r) { // aviso si la ruta es de una carpeta que no está
+    if (r && r[0] === '@' && r.includes('/')) { const m = monteDe(r), n = r.split('/')[0]; if (m && !m.ok) return `La carpeta «@${m.n}» no está abierta. Ábrela en la lista de notas.`; if (!m && !carpetas().some(c => clave(c) === clave(n))) return `No hay ninguna carpeta «${n}» en la app. Añádela en ⚙.`; }
+    return '';
+  }
   function pideNueva(v) {
+    const falta = noAbierta(v); if (falta) return setStatus(falta, true);
     const c = actual && carpetaDe(sinArch(actual.ruta)); v = v ?? (c ? c + '/' : '');
     const d = dialogo(`<h2>Nueva nota</h2>${campoRuta(v)}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Crear</button></div>`);
     const i = d.querySelector('#d-r'); i.focus(); i.setSelectionRange(v.length, v.length);
     d.alEnviar(() => { const n = crea(rutaValida(i.value)); $('#q').value = ''; return () => ve({ vista: 'nota', ruta: n.ruta, modo: 'editar' }); }); // tras cerrar: el diálogo devuelve el foco al botón
   }
   function pideRenombrar(n) {
+    if (esDeCar(n.ruta) && esMonte(carpetaDe(n.ruta))) return pideNombre(monteDe(n.ruta));
     if (esDeCar(n.ruta)) return pideRenombrarCarpeta(carpetaDe(n.ruta));
     const d = dialogo(`<h2>Renombrar o mover</h2>${campoRuta(sinMd(n.ruta))}<p class="hint" style="margin-top:8px">Los enlaces de las demás notas se actualizan solos.</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`);
     d.alEnviar(async () => { const k = await renombra(n, rutaValida(d.querySelector('#d-r').value)); history.replaceState(estado(), ''); pinta(true); if ($('#status').hidden) flash(k ? `Renombrada; enlaces actualizados en ${k} ${k === 1 ? 'nota' : 'notas'}.` : 'Renombrada.'); });
@@ -725,7 +816,8 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     d.querySelectorAll('.menu button').forEach((b, i) => b.onclick = () => { d.close(); ops[i][1](); });
   }
   function menuCarpeta(c) {
-    if (clave(c) === ARCH) return menu('Archivadas', [['Recuperar todo', () => recuperaTodo(), 0, 'rec'], ['Borrar todo lo archivado', () => pideBorrarCarpeta(c), 1, 'bor']]);
+    if (esMonte(c)) return menuMonte(monteDe(c));
+    if (esRaizArch(c)) return menu('Archivadas', [['Recuperar todo', () => recuperaTodo(c), 0, 'rec'], ['Borrar todo lo archivado', () => pideBorrarCarpeta(c), 1, 'bor']]);
     if (esArch(c)) return menu(sinArch(c), [...(notaDeCar(c) ? [['Abrir su nota', () => abreNotaCar(c), 0, 'fn']] : []), ['Recuperar carpeta', () => archiva({ t: 'c', r: c }), 0, 'rec'], ['Borrar carpeta', () => pideBorrarCarpeta(c), 1, 'bor']]);
     menu(c, [[notaDeCar(c) ? 'Abrir su nota' : 'Crear su nota', () => abreNotaCar(c), 0, 'fn'], ['Nueva nota aquí', () => pideNueva(c + '/'), 0, 'nota'], ['Nuevo diagrama aquí', () => pideDiagramaSuelto('diagrama', c + '/'), 0, 'diag'], ['Nueva carpeta dentro', () => pideCarpeta(c + '/'), 0, 'dentro'], ['Renombrar', () => pideRenombrarCarpeta(c), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'c', r: c }), 0, 'mov'], ['Archivar carpeta', () => archiva({ t: 'c', r: c }), 0, 'arc'],
 ['Borrar carpeta', () => pideBorrarCarpeta(c), 1, 'bor']]);
@@ -733,7 +825,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function borraCarpetaEntera(c) {
     return enCola(async () => {
       const dentro = r => r.startsWith(c + '/'); for (const n of [...notas.values()]) if (dentro(n.ruta)) await escribeNota(n);
-      const pap = `${PAPELERA}/${base(c)} (${marcaHora()})`, l = await copiaCarpeta(c, pap); await borraCarpeta(c); if (!l.length) await borraCarpeta(pap).catch(() => { });
+      const pap = `${papDe(c)}/${base(c)} (${marcaHora()})`, l = await copiaCarpeta(c, pap); await borraCarpeta(c); if (!l.length) await borraCarpeta(pap).catch(() => { });
       for (const n of [...notas.values()]) if (dentro(n.ruta)) { n.borrada = true; n.sucio = false; notas.delete(n.ruta); if (n === actual) actual = null; }
       for (const r of [...adjuntos.keys()]) if (dentro(r)) { adjuntos.delete(r); const u = urls.get(r); if (u) URL.revokeObjectURL(u.url); urls.delete(r); }
       dirs = new Set([...dirs].filter(x => x !== c && !dentro(x))); const f = leeFiltros(); f.fuera = f.fuera.filter(x => x !== c && !dentro(x)); guardaFiltros(); indexa();
@@ -759,19 +851,19 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   function pintaEtqs() {
     const c = $('#etqs'), n = actual; if (!c || !n) return; const p = etiquetas(n.txt, 'prop'), k = new Set(p.map(clave)), t = n.tags.filter(x => !k.has(clave(x)));
-    const h = p.map(x => `<span class="par">${htmlTag(x)}<button class="tag" data-quita="${esc(x)}" aria-label="Quitar la etiqueta ${esc(x)}" title="Quitar">✕</button></span>`).join('') + t.map(htmlTag).join('') + `<button class="mas" id="etq">+ Etiqueta</button><button class="mas" id="arc" style="margin-left:auto">${esArch(n.ruta) ? `Archivada · <b>Recuperar${esDeCar(n.ruta) ? ' carpeta' : ''}</b>` : esDeCar(n.ruta) ? 'Archivar carpeta' : 'Archivar'}</button>`; if (c.dataset.h === h) return; c.dataset.h = h; c.innerHTML = h;
+    const h = p.map(x => `<span class="par">${htmlTag(x)}<button class="tag" data-quita="${esc(x)}" aria-label="Quitar la etiqueta ${esc(x)}" title="Quitar">✕</button></span>`).join('') + t.map(htmlTag).join('') + `<button class="mas" id="etq">+ Etiqueta</button><button class="mas" id="arc" style="margin-left:auto"${esDeCar(n.ruta) && esMonte(carpetaDe(n.ruta)) ? ' hidden' : ''}>${esArch(n.ruta) ? `Archivada · <b>Recuperar${esDeCar(n.ruta) ? ' carpeta' : ''}</b>` : esDeCar(n.ruta) ? 'Archivar carpeta' : 'Archivar'}</button>`; if (c.dataset.h === h) return; c.dataset.h = h; c.innerHTML = h;
     $('#arc').onclick = () => archiva(esDeCar(n.ruta) ? { t: 'c', r: carpetaDe(n.ruta) } : { t: 'n', r: n.ruta }); $('#etq').onclick = () => pideEtiquetas(n); c.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => ponEtiquetas(n, etiquetas(n.txt, 'prop').filter(x => clave(x) !== clave(b.dataset.quita))));
   }
   function menuNota(n) { menu(nombre(n), [['Abrir', () => ve({ vista: 'nota', ruta: n.ruta })], ['Etiquetas', () => pideEtiquetas(n), 0, 'etq'], ['Renombrar', () => pideRenombrar(n), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'n', r: n.ruta }), 0, 'mov'], opArch({ t: 'n', r: n.ruta }), ['Borrar', () => pideBorrar(n), 1, 'bor']]); }
   function pideCarpeta(v) {
     const d = dialogo(`<h2>Nueva carpeta</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(v || '')}" autocomplete="off"><span class="hint">Para crearla dentro de otra: Otra/Nombre</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Crear</button></div>`);
     const i = d.querySelector('#d-r'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
-    d.alEnviar(async () => { if (/\/\s*$/.test(i.value)) throw new Error('Escribe un nombre.'); const c = sinMd(rutaValida(i.value)); if (clave(c) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.'); if (carpetas().some(x => clave(x) === clave(c))) throw new Error('Ya hay una carpeta con ese nombre.'); const nuevas = conPadres(c).filter(x => !carpetas().some(y => clave(y) === clave(x))); await enCola(() => carpeta(c, true)); conPadres(c).forEach(x => dirs.add(x)); nuevas.filter(x => !esArch(x) && !notaDeCar(x)).forEach(creaNotaCar); pinta(true); });
+    d.alEnviar(async () => { if (/\/\s*$/.test(i.value)) throw new Error('Escribe un nombre.'); const c = sinMd(rutaValida(i.value)); if (clave(sinV(c)) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.'); if (carpetas().some(x => clave(x) === clave(c))) throw new Error('Ya hay una carpeta con ese nombre.'); const nuevas = conPadres(c).filter(x => !carpetas().some(y => clave(y) === clave(x))); await enCola(() => carpeta(c, true)); conPadres(c).forEach(x => dirs.add(x)); nuevas.filter(x => !esArch(x) && !notaDeCar(x)).forEach(creaNotaCar); pinta(true); });
   }
 
   /* ---------- mover ---------- */
   // q: {t: 'n' nota | 'a' adjunto | 'c' carpeta, r: ruta}
-  const cabeEn = (q, dest) => clave(q.r) !== ARCH && (esArch(dest) ? !esArch(q.r) : dest !== carpetaDe(q.r) && !(q.t === 'c' && (dest === q.r || dest.startsWith(q.r + '/'))));
+  const cabeEn = (q, dest) => !esRaizArch(q.r) && !esMonte(q.r) && (esArch(dest) ? !esArch(q.r) && raizV(dest) === raizV(q.r) : dest !== carpetaDe(q.r) && !(q.t === 'c' && (dest === q.r || dest.startsWith(q.r + '/'))));
   const nomDe = q => q.t === 'n' ? sinMd(base(q.r)) : q.t === 'a' ? nomAdj(q.r) : base(q.r);
   async function llevaA(q, nueva, hecho, vuelta) { // hecho: aviso; vuelta: aviso de «Deshacer», o nada si no se ofrece
     try {
@@ -794,7 +886,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   // Archiva si está fuera del archivo y recupera si está dentro.
   let archivando = false;
   async function archiva(q) {
-    if (archivando || clave(q.r) === ARCH) return; archivando = true; const fuera = esArch(q.r), destino = fuera ? sinArch(q.r) : raizArch() + '/' + q.r, nom = nomDe(q);
+    if (archivando || esRaizArch(q.r) || esMonte(q.r)) return; archivando = true; const fuera = esArch(q.r), destino = fuera ? sinArch(q.r) : raizArch(raizV(q.r)) + '/' + sinV(q.r), nom = nomDe(q);
     try {
       const hecho = r => fuera ? `«${nom}» recuperad${q.t === 'a' ? 'o' : 'a'}${carpetaDe(r) ? ` en «${carpetaDe(r)}»` : ''}${nomDe({ t: q.t, r }) !== nom ? ` como «${nomDe({ t: q.t, r })}», porque ese nombre ya existía` : ''}.` : `«${nom}» archivad${q.t === 'a' ? 'o' : 'a'}.`;
       if (q.t !== 'c') { const r = await libre(q, destino); await llevaA(q, r, hecho(r), fuera ? `«${nom}» sigue en el archivo.` : `«${nom}» ha vuelto a su sitio.`); }
@@ -811,9 +903,10 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     return enCola(async () => { for (const c of [...dirs].filter(cual).sort((x, y) => y.length - x.length)) if (![...notas.keys(), ...adjuntos.keys(), ...dirs].some(r => r.startsWith(c + '/'))) try { await (await carpeta(carpetaDe(c))).removeEntry(base(c)); dirs.delete(c); } catch (e) { if (e.name === 'NotFoundError') dirs.delete(c); } });
   }
   const podaArchivo = () => quitaVacias(esArch);
-  async function recuperaTodo() {
-    if (archivando) return; archivando = true; const a = raizArch(), k = notas.size - activas();
-    try { if (hayError()) setStatus(''); const l = [...[...notas.keys()].filter(esArch).map(r => ({ t: 'n', r })), ...[...adjuntos.keys()].filter(esArch).map(r => ({ t: 'a', r }))]; for (const q of l) { const r = await libre(q, sinArch(q.r)); if (q.t === 'n') await renombra(notas.get(q.r), r); else await renombraAdj(q.r, r); } await podaArchivo(); if (!hayError()) flash(k === 1 ? '1 nota recuperada.' : `${k} notas recuperadas.`); }
+  async function recuperaTodo(c) {
+    const v = raizV(c), suyo = r => esArch(r) && raizV(r) === v;
+    if (archivando) return; archivando = true; const k = [...notas.keys()].filter(suyo).length;
+    try { if (hayError()) setStatus(''); const l = [...[...notas.keys()].filter(suyo).map(r => ({ t: 'n', r })), ...[...adjuntos.keys()].filter(suyo).map(r => ({ t: 'a', r }))]; for (const q of l) { const r = await libre(q, sinArch(q.r)); if (q.t === 'n') await renombra(notas.get(q.r), r); else await renombraAdj(q.r, r); } await podaArchivo(); if (!hayError()) flash(k === 1 ? '1 nota recuperada.' : `${k} notas recuperadas.`); }
     catch (e) { setStatus('No se pudo recuperar todo: ' + e.message, true); } finally { archivando = false; if (actual) ls('ultima', actual.ruta); history.replaceState(estado(), ''); pinta(true); }
   }
   function pideMover(q) {
@@ -838,7 +931,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     }
     ar.addEventListener('pointerdown', e => {
       if (e.button || a || !e.isPrimary || e.target.closest('[data-menu],[data-nm],[data-dgm],[data-fn]')) return; const el = e.target.closest('[data-r],[data-dg],summary'); if (!el) return;
-      const q = el.dataset.r ? { t: 'n', r: el.dataset.r } : el.dataset.dg ? { t: 'a', r: el.dataset.dg } : { t: 'c', r: el.parentNode.dataset.c }; if (clave(q.r) === ARCH) return;
+      const q = el.dataset.r ? { t: 'n', r: el.dataset.r } : el.dataset.dg ? { t: 'a', r: el.dataset.dg } : { t: 'c', r: el.parentNode.dataset.c }; if (esRaizArch(q.r) || esMonte(q.r)) return;
       a = { q, el, nom: q.t === 'n' ? sinMd(base(q.r)) : q.t === 'a' ? nomAdj(q.r) : base(q.r), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, id: e.pointerId, tactil: e.pointerType !== 'mouse', activo: false, dest: null };
       if (a.tactil) a.reloj = setTimeout(() => { if (a && !a.activo) activa(); }, 420);
     });
@@ -864,8 +957,9 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     d.alEnviar(async () => { const era = n === actual; await borra(n); if (era) ve({ vista: 'lista', ruta: null }, true); else pinta(true); });
   }
   $('#ajustes').onclick = () => {
-    const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${activas()} notas${activas() < notas.size ? ` (y ${notas.size - activas()} archivadas)` : ''} y ${g.aristas.filter(a => a.tipo !== 'tag' && a.tipo !== 'car').length} relaciones. Las notas borradas están en <code>papelera/</code>.</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<div class="field"><label for="s-d">Carpeta de las notas del día</label><input id="s-d" value="${esc(carpetaDiario())}" list="s-dc" autocomplete="off"><datalist id="s-dc">${carpetas().filter(c => !esArch(c)).map(c => `<option value="${esc(c)}">`).join('')}</datalist><span class="hint">Vacío: en la carpeta principal. Se crea sola con la primera nota.</span></div><div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar de carpeta</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
-    d.querySelector('#s-d').onchange = e => { try { const v = e.target.value.trim().replace(/^\/+|\/+$/g, ''), c = v ? sinMd(rutaValida(v)) : ''; if (clave(c).split('/')[0] === PAPELERA) throw new Error('«papelera» está reservada para lo borrado.'); ls(claveDiario(), c); e.target.value = c; flash('Carpeta del diario guardada.'); } catch (er) { e.target.value = carpetaDiario(); setStatus(er.message, true); } };
+    const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${activas()} notas${montes.length ? ' entre todas las carpetas' : ''}${activas() < notas.size ? ` (y ${notas.size - activas()} archivadas)` : ''} y ${g.aristas.filter(a => a.tipo !== 'tag' && a.tipo !== 'car').length} relaciones. Las notas borradas están en <code>papelera/</code>.</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<h3 style="margin:14px 0 4px">Carpetas</h3><div class="fd"><span class="it">@${esc(nomPrinc())}<small>principal · ${esc(root.name)}</small></span><button type="button" data-sn="">Cambiar nombre</button></div>${montes.map((m, i) => `<div class="fd"><span class="it">@${esc(m.n)}<small>${esc(m.h.name)}${m.ok ? '' : ' · sin abrir'}</small></span><button type="button" data-sn="${i}">⋯</button></div>`).join('')}<div class="fila" style="justify-content:flex-start;margin:6px 0 14px"><button type="button" class="btn" id="s-a">Añadir carpeta</button></div><div class="field"><label for="s-d">Carpeta de las notas del día</label><input id="s-d" value="${esc(carpetaDiario())}" list="s-dc" autocomplete="off"><datalist id="s-dc">${carpetas().filter(c => !esArch(c)).map(c => `<option value="${esc(c)}">`).join('')}</datalist><span class="hint">Vacío: en la carpeta principal. Se crea sola con la primera nota.</span></div><div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar la principal</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
+    d.querySelector('#s-d').onchange = e => { try { const v = e.target.value.trim().replace(/^\/+|\/+$/g, ''), c = v ? sinMd(rutaValida(v)) : ''; if (clave(sinV(c)).split('/')[0] === PAPELERA) throw new Error('«papelera» está reservada para lo borrado.'); ls(claveDiario(), c); e.target.value = c; flash('Carpeta del diario guardada.'); } catch (er) { e.target.value = carpetaDiario(); setStatus(er.message, true); } };
+    d.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => { d.close(); b.dataset.sn === '' ? pideNombre(null) : menuMonte(montes[+b.dataset.sn]); }); d.querySelector('#s-a').onclick = () => { d.close(); anadeCarpeta(); };
     d.alEnviar(() => { }); d.querySelector('#s-r').onclick = () => { d.close(); relee(true); }; d.querySelector('#s-c').onclick = () => { d.close(); pickRoot(); };
   };
 
@@ -1055,7 +1149,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     aplica(e.state); pintaIr(); } });
   $('#pest').querySelectorAll('button').forEach(b => b.onclick = () => ve({ vista: b.dataset.v }));
   $('#irglobal').onclick = () => ve({ vista: vista === 'global' ? 'nota' : 'global' });
-  $('#nueva').onclick = () => menu('Crear', [['📄 Nota', () => pideNueva(), 0, 'nota'], ['◇ Diagrama (draw.io)', () => pideDiagramaSuelto('diagrama'), 0, 'diag'], ['▣ Interfaz (draw.io)', () => pideDiagramaSuelto('interfaz'), 0, 'inter'], ['📁 Carpeta', () => pideCarpeta(), 0, 'dentro']]); $('#nuevacar').onclick = () => pideCarpeta();
+  $('#nueva').onclick = () => menu('Crear', [['📄 Nota', () => pideNueva(), 0, 'nota'], ['◇ Diagrama (draw.io)', () => pideDiagramaSuelto('diagrama'), 0, 'diag'], ['▣ Interfaz (draw.io)', () => pideDiagramaSuelto('interfaz'), 0, 'inter'], ['📁 Carpeta', () => pideCarpeta(), 0, 'dentro'], ['📂 Añadir otra carpeta del dispositivo', () => anadeCarpeta(), 0, 'monte']]); $('#nuevacar').onclick = () => pideCarpeta();
   $('#q').oninput = () => pintaLista();
 
   /* ---------- pintar ---------- */
@@ -1069,7 +1163,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const item = (n, extra) => `<button class="it" data-r="${esc(n.ruta)}" aria-current="${n === actual}">${esc(nombre(n))}${extra ? `<small>${extra}</small>` : ''}</button>`;
   function pintaLista() { if (!haySucias() && / notas$/.test($('#sync').textContent)) setSync(`${activas()} notas`);
     const q = $('#q').value.trim(), ar = $('#arbol'), y = ar.scrollTop, todas = [...notas.values()].sort((a, b) => orden(nombre(a), nombre(b)));
-    if (!todas.length && !adjuntos.size && !dirs.size) ar.innerHTML = '<p class="hint" style="padding:10px">Esta carpeta no tiene notas todavía. Pulsa <b>+</b> para crear la primera y enlaza conceptos escribiendo <code>[[Nombre]]</code>.</p>';
+    if (!todas.length && !adjuntos.size && !dirs.size && !montes.length) ar.innerHTML = '<p class="hint" style="padding:10px">Esta carpeta no tiene notas todavía. Pulsa <b>+</b> para crear la primera y enlaza conceptos escribiendo <code>[[Nombre]]</code>.</p>';
     else if (q) {
       let r;
       if (q.startsWith('#') && q.length > 1) { const t = clave(q.slice(1)); r = todas.filter(n => n.tags.some(x => clave(x) === t || clave(x).startsWith(t + '/'))).map(n => item(n, esc(carpetaDe(n.ruta)))); }
@@ -1083,20 +1177,21 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       // Las carpetas sin notas (adjuntos/) salen plegadas; lo que se abra o cierre a mano se recuerda.
       const est = lsJson('carpetas', {}), nodo = c => ({ c, notas: [], adj: [], sub: new Map(), n: 0, conNotas: false }), raiz = nodo('');
       const baja = c => { let d = raiz; const pasa = [d]; for (const x of c.split('/').filter(Boolean)) { if (!d.sub.has(x)) d.sub.set(x, nodo(d.c ? d.c + '/' + x : x)); d = d.sub.get(x); pasa.push(d); } return pasa; };
-      carpetas().forEach(baja); const abierta = h => Object.hasOwn(est, h.c) ? est[h.c] : clave(h.c) !== ARCH && (h.conNotas || !h.n);
+      carpetas().forEach(baja); const abierta = h => Object.hasOwn(est, h.c) ? est[h.c] : !esRaizArch(h.c) && (h.conNotas || !h.n);
       for (const n of todas) { const p = baja(carpetaDe(n.ruta)); const suya = esDeCar(n.ruta); p.forEach(d => { if (!suya) d.n++; d.conNotas = true; }); if (!suya) p[p.length - 1].notas.push(n); }
       for (const r of [...adjuntos.keys()].sort((a, b) => orden(nomAdj(a), nomAdj(b)))) { const p = baja(carpetaDe(r)); p.forEach(d => d.n++); p[p.length - 1].adj.push(r); }
       const fila = n => `<div class="fd">${item(n)}<button data-nm="${esc(n.ruta)}" aria-label="Opciones de ${esc(nombre(n))}" title="Renombrar, mover o borrar">⋯</button></div>`;
-      const botonCar = (c, x) => { const n = notaDeCar(c); return clave(c) === ARCH || (!n && esArch(c)) ? '' : `<button class="fn" data-fn="${esc(c)}" data-hay="${n ? 1 : 0}" aria-current="${!!n && n === actual}" aria-label="${n ? 'Abrir' : 'Crear'} la nota de la carpeta ${esc(x)}" title="${n ? 'Nota de la carpeta' : 'Crear la nota de la carpeta'}">📝</button>`; };
-      const car = d => [...d.sub].sort((a, b) => orden(a[0], b[0])).map(([x, h]) => `<details data-c="${esc(h.c)}"${abierta(h) ? ' open' : ''}><summary><i style="background:var(${h.conNotas && clave(h.c) !== ARCH ? colorGrupo(sinArch(h.c).split('/')[0]) : '--cx'})"></i><span>${clave(h.c) === ARCH ? 'Archivadas' : esc(x)} · ${h.n}</span>${botonCar(h.c, x)}<button data-menu="${esc(h.c)}" aria-label="Opciones de la carpeta ${esc(x)}" title="Renombrar y más">⋯</button></summary><div>${dibuja(h)}</div></details>`).join(''), dibuja = d => car(d) + d.notas.map(fila).join('') + d.adj.map(itemAdj).join('');
+      const botonCar = (c, x) => { const n = notaDeCar(c); return esRaizArch(c) || (!n && esArch(c)) ? '' : `<button class="fn" data-fn="${esc(c)}" data-hay="${n ? 1 : 0}" aria-current="${!!n && n === actual}" aria-label="${n ? 'Abrir' : 'Crear'} la nota de la carpeta ${esc(x)}" title="${n ? 'Nota de la carpeta' : 'Crear la nota de la carpeta'}">📝</button>`; };
+      const car = d => [...d.sub].sort((a, b) => esRaizArch(a[1].c) - esRaizArch(b[1].c) || orden(a[0], b[0])).map(([x, h]) => `<details data-c="${esc(h.c)}"${abierta(h) ? ' open' : ''}><summary><i style="background:var(${h.conNotas && !esRaizArch(h.c) ? colorGrupo(sinArch(h.c).split('/')[0]) : '--cx'})"></i><span>${esRaizArch(h.c) ? 'Archivadas' : esc(x)} · ${h.n}</span>${botonCar(h.c, x)}<button data-menu="${esc(h.c)}" aria-label="Opciones de la carpeta ${esc(x)}" title="Renombrar y más">⋯</button></summary><div>${dibuja(h)}</div></details>`).join(''), dibuja = d => car(d) + d.notas.map(fila).join('') + d.adj.map(itemAdj).join('');
       const deArch = new Map([...raiz.sub].filter(([x]) => clave(x) === ARCH)); for (const x of deArch.keys()) raiz.sub.delete(x);
-      ar.innerHTML = dibuja(raiz) + ([...deArch.values()].some(h => h.n || h.sub.size) ? car({ sub: deArch }) : '');
+      ar.innerHTML = montes.filter(m => !m.ok).map(m => `<div class="fd"><button class="it" data-monte="${esc(m.n)}">🔒 @${esc(m.n)}<small>Pulsa para abrirla</small></button><button data-menu="@${esc(m.n)}" aria-label="Opciones de @${esc(m.n)}" title="Cambiar nombre o quitar">⋯</button></div>`).join('') + dibuja(raiz) + ([...deArch.values()].some(h => h.n || h.sub.size) ? car({ sub: deArch }) : '');
       ar.querySelectorAll('details').forEach(d => { let era = d.open; d.ontoggle = () => { if (d.open === era) return; era = d.open; const s = lsJson('carpetas', {}); s[d.dataset.c] = d.open; ls('carpetas', JSON.stringify(s)); }; });
     }
     ar.scrollTop = y;
   }
   document.addEventListener('click', e => {
     const mc = e.target.closest('[data-menu]'); if (mc) { e.preventDefault(); return menuCarpeta(mc.dataset.menu); }
+    const mo = e.target.closest('[data-monte]'); if (mo) return abreMonte(monteDe('@' + mo.dataset.monte));
     const fn = e.target.closest('[data-fn]'); if (fn) { e.preventDefault(); return abreNotaCar(fn.dataset.fn); }
     const dm = e.target.closest('[data-dgm]'); if (dm) return menuAdj(dm.dataset.dgm);
     const nm = e.target.closest('[data-nm]'); if (nm) return menuNota(notas.get(nm.dataset.nm));
@@ -1205,7 +1300,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       for (const f of archivos) {
         const ext = TIPO_IMG[f.type || tipoDe(f.name)]; if (!ext) throw new Error(`«${f.name}» no es una imagen que el navegador pueda mostrar (usa JPG, PNG, WebP o GIF)`);
         const nom = pegada ? 'imagen ' + marcaHora() : f.name.replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|#^\[\]\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '') || 'imagen';
-        const r = await enCola(async () => { let r, i = 1; do r = `${ADJUNTOS}/${nom}${i > 1 ? ' ' + i : ''}.${ext}`; while (++i && (adjNombre.has(clave(base(r))) || await leeSiHay(r))); await escribe(r, f); const [d, x] = await dirDe(r); adjuntos.set(r, await d.getFileHandle(x)); indexa(); return r; });
+        const r = await enCola(async () => { let r, i = 1; do r = `${enV(raizV(n.ruta), ADJUNTOS)}/${nom}${i > 1 ? ' ' + i : ''}.${ext}`; while (++i && (adjNombre.has(clave(raizV(r)) + '\n' + clave(base(r))) || await leeSiHay(r))); await escribe(r, f); const [d, x] = await dirDe(r); adjuntos.set(r, await d.getFileHandle(x)); indexa(); return r; });
         puestas.push(`![[${destinoAdj(r, n)}]]`);
       }
     } catch (e) { setStatus('No se pudo añadir la imagen: ' + e.message, true); }
@@ -1223,7 +1318,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     let tipo = 'diagrama'; d.querySelectorAll('.menu button').forEach(x => x.onclick = () => { tipo = x.value; }); d.querySelector('#d-n').select();
     d.alEnviar(async () => {
       const nom = base(sinMd(rutaValida(d.querySelector('#d-n').value.replace(/\//g, ' ').replace(ES_DIAG, '')))); let r, i = 1;
-      do r = `${ADJUNTOS}/${nom}${i > 1 ? ' ' + i : ''}.drawio.svg`; while (++i && (adjNombre.has(clave(base(r))) || await leeSiHay(r)));
+      do r = `${enV(raizV(n.ruta), ADJUNTOS)}/${nom}${i > 1 ? ' ' + i : ''}.drawio.svg`; while (++i && (adjNombre.has(clave(raizV(r)) + '\n' + clave(base(r))) || await leeSiHay(r)));
       return () => editaDiagrama(r, LIBS[tipo], () => { if ($('#txt') !== t) return setStatus(`El diagrama está en «${r}», pero la nota ya no estaba abierta para insertarlo.`, true); t.focus(); t.setSelectionRange(a, b); bloque(t, `![[${destinoAdj(r, n)}]]`); });
     });
   }
@@ -1249,14 +1344,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       if (nuevo === r) return 0; const mayus = clave(nuevo) === clave(r), ya = () => { throw new Error('Ya hay un archivo con ese nombre.'); };
       if (!mayus && ([...adjuntos.keys()].some(k => clave(k) === clave(nuevo)) || await leeSiHay(nuevo))) ya();
       const datos = await (await lee(r)).arrayBuffer(); let tmp;
-      if (mayus) { tmp = `${PAPELERA}/${base(r).slice(0, -extAdj(r).length)} (${marcaHora()})${extAdj(r)}`; await escribe(tmp, datos); await borraArchivo(r); }
+      if (mayus) { tmp = `${papDe(r)}/${base(r).slice(0, -extAdj(r).length)} (${marcaHora()})${extAdj(r)}`; await escribe(tmp, datos); await borraArchivo(r); }
       await escribe(nuevo, datos); await borraArchivo(tmp || r);
       const [d, x] = await dirDe(nuevo); adjuntos.set(r, await d.getFileHandle(x)); return guardaTocadas(traslada(new Map([[r, nuevo]])));
     });
   }
   function borraAdj(r, quita) {
     return enCola(async () => {
-      const f = await leeSiHay(r); if (f) { await escribe(`${PAPELERA}/${base(r).slice(0, -extAdj(r).length)} (${marcaHora()})${extAdj(r)}`, await f.arrayBuffer()); await borraArchivo(r); }
+      const f = await leeSiHay(r); if (f) { await escribe(`${papDe(r)}/${base(r).slice(0, -extAdj(r).length)} (${marcaHora()})${extAdj(r)}`, await f.arrayBuffer()); await borraArchivo(r); }
       const tocadas = [];
       if (quita) for (const x of usos(r)) { // solo las imágenes insertadas; si la línea se queda vacía, se va entera
         let s = x.txt; for (const l of [...x.links].reverse()) {
@@ -1340,7 +1435,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
         } else datos = x0;
         const nueva = !mod;
         await enCola(async () => {
-          if (!(await permiso(root, false))) throw new Error('el navegador ha retirado el permiso de escritura; recarga la app');
+          if (!(await permisoDe(ruta))) throw new Error('el navegador ha retirado el permiso de escritura; recarga la app');
           const ex = await leeSiHay(ruta); if (ex && ex.lastModified !== mod) { const v = ruta; ruta = ruta.replace(ES_DIAG, x => ` (conflicto ${marcaHora()})` + x); setStatus(`«${nomDiag(v)}» cambió fuera de la app mientras lo editabas. Tu versión está en «${ruta}».`, true); }
           mod = (await escribe(ruta, datos)).lastModified; const [dir, x] = await dirDe(ruta); adjuntos.set(ruta, await dir.getFileHandle(x)); conPadres(carpetaDe(ruta)).forEach(c => dirs.add(c)); diags.set(ruta, { mod, links: enlacesDiag(datos) }); indexa();
         });
@@ -1397,15 +1492,19 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let sug = [], sel = 0;
   function sugiere(t, n) {
     const c = $('#sug'), m = /\[\[([^\[\]\n|#]*)$/.exec(t.value.slice(Math.max(0, t.selectionStart - 120), t.selectionStart)); if (!m) { if (!sugiereTag(t)) c.hidden = true; return; }
-    const k = norm(m[1].trim()), p = x => { const y = norm(x); return y.startsWith(k) ? 0 : y.includes(k) ? 1 : 2; }, g = grafoTodo();
-    sug = [...notas.values()].filter(x => x !== n).map(x => ({ txt: nombre(x), sub: esDeCar(x.ruta) ? 'carpeta' : carpetaDe(x.ruta), poner: destinoWiki(x, n) }))
-      .concat([...carNombre.values()].filter(c => !notaDeCar(c) && !porNombre.has(clave(base(c))) && !g.nodos.has('f:' + clave(sinMd(rutaDeCar(c))))).map(c => ({ txt: base(c), sub: 'carpeta, sin nota', poner: base(c) })))
-      .concat([...g.nodos.values()].filter(x => x.tipo === 'fant' && norm(x.crear) !== k).map(x => ({ txt: x.nombre, sub: 'sin crear', poner: x.crear })))
-      .concat([...adjuntos.keys()].map(r => ({ txt: nomAdj(r), sub: ES_DIAG.test(r) ? 'diagrama' : 'archivo', poner: destinoAdj(r, n) })))
-      .filter(x => p(x.txt) < 2).sort((a, b) => p(a.txt) - p(b.txt) || orden(a.txt, b.txt)).slice(0, 8);
+    const kk = norm(m[1].trim()), arr = montes.length && kk[0] === '@', k = kk, texto = x => arr ? x.ref || '' : x.txt, p = x => { const y = norm(x); return y.startsWith(k) ? 0 : y.includes(k) ? 1 : 2; }, g = grafoTodo();
+    sug = [...notas.values()].filter(x => x !== n).map(x => ({ txt: nombre(x), sub: esDeCar(x.ruta) ? 'carpeta' : carpetaDe(x.ruta), poner: destinoWiki(x, n), ref: `@${nomV(raizV(x.ruta))}/${sinMd(sinV(x.ruta))}` }))
+      .concat([...carNombre.values()].filter(c => raizV(c) === raizV(n.ruta) && !notaDeCar(c) && !porNombre.has(clave(base(c))) && !g.nodos.has('f:' + clave(sinMd(rutaDeCar(c))))).map(c => ({ txt: base(c), sub: 'carpeta, sin nota', poner: base(c) })))
+      .concat([...g.nodos.values()].filter(x => x.tipo === 'fant' && norm(x.crear) !== k).map(x => ({ txt: x.nombre, sub: 'sin crear', poner: noAbierta(x.crear) ? x.crear : conArroba(x.crear, n) })))
+      .concat([...adjuntos.keys()].map(r => ({ txt: nomAdj(r), sub: ES_DIAG.test(r) ? 'diagrama' : 'archivo', poner: destinoAdj(r, n), ref: `@${nomV(raizV(r))}/${sinV(r)}` })))
+      .concat(arr && !kk.includes('/') ? nombresV().map(x => ({ txt: '@' + x, sub: 'carpeta de la app', poner: `@${x}/`, sigue: true, ref: '@' + x })) : [])
+      .filter(x => p(texto(x)) < 2).sort((a, b) => !!b.sigue - !!a.sigue || p(texto(a)) - p(texto(b)) || orden(a.txt, b.txt)).slice(0, 8);
     abreSug(t);
   }
-  function sugiereTag(t) { // tras #letra
+  const nombresV = () => [nomPrinc(), ...montes.map(m => m.n)];
+  function sugiereTag(t) { // tras #letra, y tras @ si hay varias carpetas
+    const ar = montes.length && /(?:^|[\s(,;])@([\p{L}\p{N}_-]*)$/u.exec(t.value.slice(Math.max(0, t.selectionStart - 80), t.selectionStart));
+    if (ar) { sug = nombresV().filter(x => norm(x).includes(norm(ar[1]))).map(x => ({ txt: '@' + x, sub: 'carpeta de la app', arroba: `[[@${x}/`, ini: t.selectionStart - ar[1].length - 1 })); abreSug(t); return true; }
     const a = t.value.slice(Math.max(0, t.selectionStart - 80), t.selectionStart), m = /(?:^|[\s(,;])#([\p{L}\p{N}_/-]+)$/u.exec(a); if (!m) return false; const k = norm(m[1]), ini = t.selectionStart - m[1].length;
     sug = todasEtiquetas().filter(x => norm(x.t).includes(k) && !(x.n === 1 && clave(x.t) === clave(m[1]))).sort((x, y) => norm(y.t).startsWith(k) - norm(x.t).startsWith(k)).slice(0, 8).map(x => ({ txt: '#' + x.t, sub: x.n === 1 ? '1 nota' : x.n + ' notas', tag: x.t, ini }));
     if (sug.some(x => clave(x.tag) === clave(m[1]))) sug = []; abreSug(t); return true;
@@ -1419,6 +1518,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function eligeSug(i) {
     const t = $('#txt'), c = t.selectionStart, a = t.value.lastIndexOf('[[', c - 1) + 2; $('#sug').hidden = true;
     if (sug[i].tag) { t.setSelectionRange(sug[i].ini, c); inserta(t, sug[i].tag + ' '); $('#sug').hidden = true; return; }
+    if (sug[i].arroba) { t.setSelectionRange(sug[i].ini, c); return inserta(t, sug[i].arroba); } if (sug[i].sigue) { t.setSelectionRange(a, c); return inserta(t, sug[i].poner); }
     t.setSelectionRange(a, c + (t.value.startsWith(']]', c) ? 2 : 0)); inserta(t, sug[i].poner + ']]');
   }
   function teclaSug(e) {
@@ -1514,7 +1614,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (h) try { if (await permiso(h, false)) { await abre(h); if (root) return; } } catch (e) { }
     v.innerHTML = `<div class="hero"><h2>Tus conceptos, relacionados</h2><p>Notas en archivos Markdown que se enlazan entre sí, con un mapa por nota y otro de todas. Los archivos se quedan en tu dispositivo, en la carpeta que elijas; si ya usas Obsidian, puede ser la misma.</p><p>Para que no acaben en ninguna nube, elige una carpeta que no esté sincronizada con Drive, OneDrive, iCloud o Dropbox. En Windows y Mac, «Documentos» y «Escritorio» a menudo lo están.</p><div class="fila">${h ? `<button class="btn primary" id="abrir">Abrir «${esc(h.name)}»</button><button class="btn" id="elegir">Elegir otra carpeta</button>` : '<button class="btn primary" id="elegir">Elegir carpeta</button>'}</div></div>`;
     $('#elegir').onclick = pickRoot;
-    if (h) $('#abrir').onclick = async () => { try { if (await permiso(h, true)) await abre(h); else setStatus('Sin permiso no puedo leer la carpeta. Vuelve a pulsar y acepta.', true); } catch (e) { setStatus('No se pudo abrir la carpeta: ' + e.message, true); } };
+    if (h) $('#abrir').onclick = async () => { try { if (await permiso(h, true)) await abre(h, true); else setStatus('Sin permiso no puedo leer la carpeta. Vuelve a pulsar y acepta.', true); } catch (e) { setStatus('No se pudo abrir la carpeta: ' + e.message, true); } };
   }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // La insignia enseña la versión de ESTA pantalla; si el servicio en segundo plano ya tiene otra, se ofrece recargar.

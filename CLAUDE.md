@@ -35,6 +35,9 @@ Sin backend, sin build.
 - **Filtros del mapa** — `leeFiltros()`, `filtrado()` y `pintaFiltros()`; se recuerdan por carpeta abierta.
 - **Mover** — `mueve()` sirve para notas, adjuntos y carpetas; el arrastre va con eventos de puntero, no con el de HTML5.
 - **Notas de carpeta** — `rutaDeCar()`, `notaDeCar()`, `esDeCar()`; no salen como nota en la lista, sino en su carpeta.
+- **Varias carpetas** — `montes`; sus rutas internas empiezan por `@nombre/`. Para separar carpeta y ruta: `raizV()`,
+  `sinV()`, `enV()`; para enlaces, `destinoV()` y `conArroba()`. Un enlace sin @ solo busca en su propia carpeta. Todo
+  acceso a disco pasa por `origen()`.
 - **Archivo** — `archiva()` archiva o recupera según `esArch()`; la ruta original es la de dentro de `archived/`.
 - **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android y los botones ← →
   (`pos`, `tope`, `pintaIr()`); `mudadas` sigue a las notas renombradas.
