@@ -17,7 +17,9 @@ Sin backend, sin build.
 
 1. Se usa desde Chrome en Android sobre una carpeta local, y desde escritorio.
 2. Todo el HTML, CSS y JS va en `index.html`. La única dependencia es `drawio/`, que se genera con
-   `actualiza-drawio.sh`: no editarla a mano. Debe funcionar sin conexión (`sw.js`).
+   `actualiza-drawio.sh`: no editarla a mano. Debe funcionar sin conexión (`sw.js`, caché primero).
+   **La app solo se actualiza al pulsar «Actualizar»** (decisión del usuario): `sw.js` apunta la versión elegida en la caché
+   `mindmap-elegida` y sirve siempre esa. No volver a red primero ni a `skipWaiting()` al instalar. Las notas sí se releen solas.
 3. Las notas nunca se guardan en el repositorio. Son archivos `.md` normales y compatibles con Obsidian: no añadir
    metadatos propios a las notas. La app no crea archivos propios en la carpeta (`repaso.json` es de una
    versión antigua: se ignora).

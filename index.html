@@ -224,7 +224,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v14'; // la misma que en sw.js
+  const VERSION = 'mindmap-v15'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -1680,16 +1680,22 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (h) $('#abrir').onclick = async () => { try { if (await permiso(h, true)) await abre(h, true); else setStatus('Sin permiso no puedo leer la carpeta. Vuelve a pulsar y acepta.', true); } catch (e) { setStatus('No se pudo abrir la carpeta: ' + e.message, true); } };
   }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    // La insignia enseña la versión de ESTA pantalla; si el servicio en segundo plano ya tiene otra, se ofrece recargar.
+    // La insignia enseña la versión de ESTA pantalla; si hay otra descargada, se ofrece. No entra hasta pulsar.
     const b = $('#ver'), sw = navigator.serviceWorker; b.hidden = false; b.textContent = VERSION;
     const nueva = () => { if (b.classList.contains('new')) return; b.classList.add('new'); b.textContent = 'Actualizar'; b.title = 'Hay una versión nueva de la app'; };
-    const mira = () => { const c = sw.controller; if (!c) return; const ch = new MessageChannel(); ch.port1.onmessage = e => { const num = x => +/\d+$/.exec(x); if (num(e.data) > num(VERSION)) nueva(); }; c.postMessage('version', [ch.port2]); };
+    const habla = (w, m) => new Promise(r => { if (!w) return r(null); const ch = new MessageChannel(); ch.port1.onmessage = e => r(e.data); w.postMessage(m, [ch.port2]); setTimeout(() => r(null), 3000); });
+    let reg0 = null; const mira = async () => { if (!sw.controller) return; if (reg0 && reg0.waiting) return nueva(); const e = await habla(sw.controller, 'estado'); if (e && e.activa !== e.lista) nueva(); };
     sw.addEventListener('controllerchange', mira);
     sw.register('sw.js', { updateViaCache: 'none' }).then(reg => {
-      mira(); let ult = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ult > 60000) { ult = Date.now(); reg.update().catch(() => { }); } });
+      reg0 = reg; mira(); const sigue = w => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') mira(); }); };
+      sigue(reg.installing); reg.addEventListener('updatefound', () => sigue(reg.installing)); let ult = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ult > 60000) { ult = Date.now(); reg.update().catch(() => { }); } });
       b.onclick = async () => {
-        if (b.classList.contains('new')) { await vacia().catch(() => { }); if (haySucias()) return setStatus('Hay notas sin guardar: no recargo para no perderlas.', true); return location.reload(); }
-        reg.update().then(() => { if (!reg.installing && !reg.waiting) flash('Ya tienes la última versión.'); }, () => setStatus('No se pudo comprobar la versión: sin conexión.', true));
+        if (b.classList.contains('new')) { await vacia().catch(() => { }); if (haySucias()) return setStatus('Hay notas sin guardar: no actualizo para no perderlas.', true);
+          const w = reg.waiting; let ya = false; const recarga = () => { if (!ya) { ya = true; location.reload(); } };
+          if (w) sw.addEventListener('controllerchange', recarga);
+          await habla(w || sw.controller, 'actualiza'); if (w) setTimeout(recarga, 3000); else recarga(); return;
+        }
+        reg.update().then(() => { flash(reg.installing || reg.waiting ? 'Descargando la versión nueva: pulsa «Actualizar» cuando aparezca.' : 'Ya tienes la última versión.'); }, () => setStatus('No se pudo comprobar la versión: sin conexión.', true));
       };
     }).catch(() => { });
   }

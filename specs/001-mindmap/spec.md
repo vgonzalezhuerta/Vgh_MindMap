@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13 implementadas (versión `mindmap-v14`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13 implementadas (versión `mindmap-v15`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -39,8 +39,8 @@ las notas sin volver a elegir la carpeta (como mucho, pide confirmar el permiso)
 2. **Given** ya elegí una carpeta, **When** vuelvo a abrir la app, **Then** la recuerda; si el navegador retiró el
    permiso, me pide recuperarlo con un toque.
 3. **Given** sin conexión, **When** abro la app ya visitada, **Then** funciona entera.
-4. **Given** hay una versión nueva publicada, **When** abro la app, **Then** me ofrece «Actualizar»; la versión actual
-   se ve siempre en la cabecera.
+4. **Given** hay una versión nueva publicada, **When** abro la app, **Then** me ofrece «Actualizar» y sigue con la que tengo
+   hasta que lo pulso; la versión actual se ve siempre en la cabecera.
 5. **Given** la app no está instalada, **When** pulso «Instalar», **Then** queda como aplicación del dispositivo.
 6. **Given** otro programa o dispositivo cambió la carpeta, **When** vuelvo a la app tras un rato, **Then** relee la
    carpeta y muestra los cambios.
@@ -364,7 +364,8 @@ una nota de la carpeta y que los enlaces la abren.
 - **FR-009**: La app MUST recordar la carpeta (y las carpetas añadidas) entre sesiones y pedir de nuevo el permiso si el
   navegador lo retira.
 - **FR-010**: Toda la interfaz, incluidos los errores, MUST estar en español.
-- **FR-011**: La versión MUST verse en la cabecera; si hay una más nueva, la app MUST ofrecer «Actualizar».
+- **FR-011**: La versión MUST verse en la cabecera; si hay una más nueva, la app MUST ofrecer «Actualizar» y
+  MUST NOT cambiar de versión hasta que se pulse, aunque se cierre y se vuelva a abrir.
 - **FR-012**: La app MUST releer la carpeta al volver a ella tras más de 20 segundos y guardar lo pendiente al
   ocultarse.
 
