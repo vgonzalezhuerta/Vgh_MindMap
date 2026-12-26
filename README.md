@@ -35,6 +35,11 @@ copia: haz tú copias de la carpeta.
 - **Etiquetas**: `#etiqueta` en el texto o `tags:` en la cabecera. Buscar `#etiqueta` lista sus notas.
 - **Botones de formato** al editar: encabezados, negrita, cursiva, listas, tareas, tablas, citas, código, enlaces y
   deshacer. Las imágenes que insertes o pegues se copian en `adjuntos/`.
+- **Enlaces a otras apps**: el botón **🔗 Enlace** (Ctrl+K) compone el enlace por ti: página web, mapa, teléfono, WhatsApp,
+  SMS o correo. Al leer, un toque abre la app; solo entonces sale del dispositivo, y solo lo que pone ese enlace. Los mapas
+  se abren en Android con tu app de mapas y en el ordenador con Google Maps en el navegador.
+- **Apertura por partes**: la lista sale enseguida y el contenido se lee después, primero lo más reciente. Puedes trabajar
+  mientras tanto; ⚙ dice cuánto tardó.
 - **Diagramas e interfaces**: el botón **◇ Diagrama** abre draw.io dentro de la app. Se guardan en `adjuntos/` como
   `.drawio.svg`: una imagen normal que se ve en cualquier editor de Markdown y que sigue siendo editable. Para cambiarla,
   púlsala al leer la nota. Con ⋯, sobre la imagen o en la lista, se renombra, se mueve o se borra. El editor es una copia incluida en `drawio/`, así que los diagramas tampoco salen de tu

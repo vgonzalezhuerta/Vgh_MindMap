@@ -52,7 +52,7 @@ header h1{font-size:1.05rem;margin:0;white-space:nowrap;overflow:hidden;text-ove
 .seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--fg)}
 #q{flex:1;width:auto}
 #lista .cab #q{flex:1 0 calc(100% - 130px);min-width:0}#hoy{flex:1 0 100%}
-input[type=search],.field input{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+input[type=search],.field input,.field select{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
 .hint{color:var(--muted);font-size:.85rem}
 .hero{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:540px;margin:8vh auto;display:flex;flex-direction:column;gap:12px}
 .hero h2,.hero p{margin:0}.hero p{color:var(--muted)}
@@ -140,6 +140,7 @@ input[type=search],.field input{width:100%;min-width:0;padding:8px 10px;border:1
 #sug button[aria-selected=true]{background:var(--accent-soft)}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:18px;width:min(460px,calc(100vw - 24px))}
 dialog::backdrop{background:#0a0e1480}
+#d-pr{color:var(--fg)}
 dialog h2{margin:0 0 12px;font-size:1.15rem}dialog p{margin:0 0 12px}
 dialog .fila{justify-content:flex-end;margin-top:14px}
 .field{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
@@ -224,7 +225,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v15'; // la misma que en sw.js
+  const VERSION = 'mindmap-v16'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -407,6 +408,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     }
     return o;
   }
+  // Enlaces que abren otra app. Solo salen del dispositivo al pulsarlos, y solo llevan lo que pone el enlace.
+  // `geo:` lo entiende Android (abre la app de mapas); en un ordenador no suele haber quien lo abra y va a Google Maps en la web.
+  const ES_FUERA = /^(https?|mailto|tel|sms|geo):/i, esAndroid = /Android/i.test(navigator.userAgent);
+  function attrFuera(u) {
+    const g = !esAndroid && /^geo:([^?]*)(?:\?(.*))?$/i.exec(u);
+    if (g) u = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(new URLSearchParams(g[2] || '').get('q') || g[1].split(';')[0]);
+    return `href="${esc(u)}" rel="noopener noreferrer"${/^https?:/i.test(u) ? ' target="_blank"' : ''}`;
+  }
   // Lo ya convertido se aparta en `caja` y se deja una marca \0n\0 para que las reglas siguientes no lo toquen.
   function linea(s, n) {
     const caja = [], ap = h => '\u0000' + (caja.push(h) - 1) + '\u0000';
@@ -424,7 +433,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     });
     s = s.replace(reMd(), (todo, ex, tx, d) => {
       const p = parteMd(d);
-      if (!p) { const u = d.replace(/^<|>$/g, ''); if (!/^(https?|mailto|tel):/i.test(u)) return todo; if (ex) tx = '🖼 ' + (tx || 'imagen') + ' (en internet)'; return ap(`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">`) + tx + ap('</a>'); }
+      if (!p) { const u = d.replace(/^<|>$/g, ''); if (!ES_FUERA.test(u)) return todo; if (ex) tx = '🖼 ' + (tx || 'imagen') + ' (en internet)'; return ap(`<a ${attrFuera(u)}>`) + tx + ap('</a>'); }
       if (!p.ruta || /\.md$/i.test(p.ruta)) return enl('md', p.ruta, p.ancla, tx || p.ruta);
       return adj(p.ruta, ex, tx);
     });
@@ -484,7 +493,44 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     return { md, adj, cs };
   }
   const plano = t => t.replace(/\r\n?/g, '\n');
-  // Lee la carpeta entera la primera vez; después, solo los archivos cuya fecha ha cambiado.
+  // Primera lectura por partes: con la lista de archivos ya se ve la app (nombres, carpetas y enlaces salen bien desde el
+  // principio) y el texto va llegando, primero lo modificado hace menos. Una nota con `falta` aún no tiene texto: no se edita ni
+  // se escribe. La cola de disco está ocupada hasta acabar, así que renombrar, mover o borrar esperan a tenerlo todo.
+  let turno = 0, cargando = null, tiempos = null, pulsando = false; const porGuardar = new Set();
+  addEventListener('pointerdown', () => { pulsando = true; }, true); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { pulsando = false; }, true);
+  async function guardaFechas() { try { const m = Object.fromEntries([...notas.values()].map(n => [n.ruta, n.mod])), d = await idb(); d.transaction('h', 'readwrite').objectStore('h').put(m, 'fechas:' + root.name); } catch (e) { } } // solo sirve para el orden
+  async function recuerdaFechas() { try { const d = await idb(), k = 'fechas:' + root.name; return await new Promise(r => { const q = d.transaction('h').objectStore('h').get(k); q.onsuccess = () => r(q.result || {}); q.onerror = () => r({}); }); } catch (e) { return {}; } }
+  async function rellena(n) {
+    const h = n.h; if (!n.falta || !h) return; const f = await h.getFile(), cr = await f.text(); if (!n.falta) return;
+    n.txt = n.base = plano(cr); n.mod = f.lastModified; n.crlf = cr.includes('\r\n'); n.falta = false; n.h = null; analiza(n); if (n === actual) pintaNota();
+  }
+  const leeYa = n => rellena(n).catch(() => { }); // si falla, lo dice la lectura general
+  function trasCarga(fn) { flash('Termino de leer las notas y sigo…'); cargando.then(fn, () => { }); }
+  function refresca(k, de) {
+    setSync(`Leyendo ${k} de ${de}…`); if (pulsando || document.querySelector('dialog[open]')) return;
+    if ($('#q').value.trim()) pintaLista(); if (vista !== 'global') pintaPanel(); else if ($('#filtros').hidden) pintaGlobal();
+  }
+  async function cargaPrimera(muestra) {
+    const t = turno, t0 = performance.now(), [{ md, adj, cs }, fechas] = await Promise.all([recorre(), recuerdaFechas()]); if (t !== turno) return;
+    const t1 = performance.now(), de = r => fechas[r] ?? Infinity; adjuntos = adj; dirs = cs;
+    for (const [ruta, h] of md) notas.set(ruta, { ruta, txt: '', base: '', mod: 0, crlf: false, sucio: false, falta: true, h, links: [], tags: [] });
+    const l = [...notas.values()].sort((a, b) => de(b.ruta) - de(a.ruta) || 0), total = l.length, fallos = []; let i = 0, hechas = 0, ult = performance.now();
+    indexa(); muestra(); setSync(`Leyendo 0 de ${total}…`);
+    async function obrero(escribano) {
+      while (i < l.length && t === turno) {
+        // Lo que se edite mientras tanto lo guarda uno solo, para no escribir la misma nota dos veces a la vez.
+        if (escribano) for (const n of [...porGuardar]) { porGuardar.delete(n); await escribeNota(n).catch(() => { }); } // si falla, lo reintenta y lo cuenta guarda()
+        const n = l[i++]; if (!n) break;
+        try { await rellena(n); } catch (e) { if (t !== turno) return; fallos.push(n.ruta); notas.delete(n.ruta); n.borrada = true; if (n === actual) { actual = null; pinta(); } }
+        hechas++; if (t === turno && performance.now() - ult > 1000 && hechas < total) { ult = performance.now(); refresca(hechas, total); }
+      }
+    }
+    await Promise.all(Array.from({ length: 8 }, (_, k) => obrero(!k))); porGuardar.clear(); if (t !== turno) return;
+    await leeDiagramas(); if (t !== turno) return; indexa(); tiempos = { lista: t1 - t0, texto: performance.now() - t1, n: total }; guardaFechas();
+    if (fallos.length) avisaFallos(fallos);
+  }
+  const avisaFallos = f => setStatus(`No se pudieron leer ${f.length} notas: ${f.slice(0, 3).join(', ')}${f.length > 3 ? '…' : ''}`, true);
+  // Las lecturas siguientes: solo los archivos cuya fecha ha cambiado.
   async function carga() {
     const antes = new Set(notas.values()), { md, adj, cs } = await recorre(); let cambios = 0, i = 0, hechas = 0; const fallos = [];
     const vistas = new Set();
@@ -507,25 +553,28 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (adj.size !== adjuntos.size || [...adj.keys()].some(k => !adjuntos.has(k))) cambios++;
     if (cs.size !== dirs.size || [...cs].some(c => !dirs.has(c))) cambios++; dirs = cs;
     adjuntos = adj; cambios += await leeDiagramas(); indexa();
-    if (fallos.length) setStatus(`No se pudieron leer ${fallos.length} notas: ${fallos.slice(0, 3).join(', ')}${fallos.length > 3 ? '…' : ''}`, true);
+    if (fallos.length) avisaFallos(fallos); if (cambios) guardaFechas();
     return cambios;
   }
   let ultimaLectura = 0;
   async function abre(h, pedir) {
-    root = h; notas = new Map(); adjuntos = new Map(); diags = new Map(); dirs = new Set(); mudadas.clear(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
+    const t = ++turno; root = h; porGuardar.clear(); notas = new Map(); adjuntos = new Map(); diags = new Map(); dirs = new Set(); mudadas.clear(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
     gGlobal.olvida(); gLocal.olvida();
     setSync('Leyendo…'); setStatus('');
-    montes = await recuerdaMontes(); for (const m of montes) m.ok = await permiso(m.h, pedir).catch(() => false);
-    try { await enCola(carga); } catch (e) { root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; }
-    ultimaLectura = Date.now(); setSync(`${activas()} notas`);
-    $('#inicio').hidden = true; $('#app').hidden = $('#ir').hidden = $('#pest').hidden = $('#ajustes').hidden = $('#irglobal').hidden = false;
-    $('#titulo').textContent = document.title = root.name;
-    const st = history.state && history.state.mm ? history.state : { vista: 'lista', ruta: ls('ultima') };
-    pos = st.v === root.name && st.pos || 0; tope = Math.max(pos, +(sesion() || 0)); if (!pos) tope = st.v === root.name ? tope : 0;
-    aplica(st); history.replaceState(estado(), ''); pintaIr();
+    montes = await recuerdaMontes(); for (const m of montes) m.ok = await permiso(m.h, pedir).catch(() => false); if (t !== turno) return;
+    let vista1 = false; const muestra = () => {
+      vista1 = true; $('#inicio').hidden = true; $('#app').hidden = $('#ir').hidden = $('#pest').hidden = $('#ajustes').hidden = $('#irglobal').hidden = false;
+      $('#titulo').textContent = document.title = root.name;
+      const st = history.state && history.state.mm ? history.state : { vista: 'lista', ruta: ls('ultima') };
+      pos = st.v === root.name && st.pos || 0; tope = Math.max(pos, +(sesion() || 0)); if (!pos) tope = st.v === root.name ? tope : 0;
+      aplica(st); history.replaceState(estado(), ''); pintaIr();
+    };
+    const c = cargando = enCola(() => t === turno && cargaPrimera(muestra));
+    try { await c; } catch (e) { if (t !== turno) return; if (!vista1) root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; } finally { if (cargando === c) cargando = null; }
+    if (t !== turno) return; ultimaLectura = Date.now(); if (!haySucias()) setSync(`${activas()} notas`); pinta(true);
   }
   async function relee(avisa) {
-    if (!root) return;
+    if (!root) return; if (cargando) { if (avisa) flash('Ya se está leyendo la carpeta.'); return; }
     try {
       if (!(await permiso(root, avisa))) { if (avisa) setStatus('Sin permiso no puedo leer la carpeta.', true); return; }
       for (const m of montes) m.ok = await permiso(m.h, avisa).catch(() => false);
@@ -540,12 +589,12 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const hora = () => new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   const marcaHora = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, ''); };
   const relojes = new Map();
-  function cambia(n, t) { n.txt = t; n.sucio = true; analiza(n); setSync('Guardando…'); clearTimeout(relojes.get(n)); relojes.set(n, setTimeout(() => guarda(n), 600)); }
-  function guarda(n) { clearTimeout(relojes.get(n)); relojes.delete(n); return enCola(() => escribeNota(n)).then(() => { if (!haySucias()) setSync('Guardado ' + hora()); }, e => { setSync('Sin guardar', true); setStatus(`No se pudo guardar «${nombre(n)}»: ${e.message}. El cambio sigue en pantalla; se reintentará al seguir escribiendo o al releer.`, true); }); }
+  function cambia(n, t) { if (n.falta) return; n.txt = t; n.sucio = true; analiza(n); setSync('Guardando…'); clearTimeout(relojes.get(n)); relojes.set(n, setTimeout(() => guarda(n), 600)); }
+  function guarda(n) { clearTimeout(relojes.get(n)); relojes.delete(n); if (cargando) porGuardar.add(n); return enCola(() => escribeNota(n)).then(() => { if (!haySucias()) setSync('Guardado ' + hora()); }, e => { setSync('Sin guardar', true); setStatus(`No se pudo guardar «${nombre(n)}»: ${e.message}. El cambio sigue en pantalla; se reintentará al seguir escribiendo o al releer.`, true); }); }
   function vacia() { return Promise.all([...notas.values()].filter(n => n.sucio).map(guarda)); }
   // Dentro de la cola. Si el archivo cambió fuera, manda lo del disco y lo de pantalla se guarda en una copia «(conflicto …)».
   async function escribeNota(n) {
-    if (!n.sucio || n.borrada) return;
+    if (!n.sucio || n.borrada || n.falta) return;
     if (!(await permisoDe(n.ruta))) throw new Error('el navegador ha retirado el permiso de escritura; pulsa «Releer carpeta» en Ajustes');
     const f = await leeSiHay(n.ruta);
     if (f && f.lastModified !== n.mod) {
@@ -564,7 +613,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   window.addEventListener('beforeunload', ev => { if ($('#dg')) { ev.preventDefault(); ev.returnValue = ''; } if (haySucias()) { vacia(); ev.preventDefault(); ev.returnValue = ''; } });
   document.addEventListener('visibilitychange', () => {
     if (!root) return;
-    if (document.visibilityState === 'hidden') vacia(); else if (Date.now() - ultimaLectura > 20000) relee();
+    if (document.visibilityState === 'hidden') vacia(); else if (!cargando && Date.now() - ultimaLectura > 20000) relee();
   });
 
   /* ---------- crear, renombrar, borrar ---------- */
@@ -735,7 +784,8 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (abriendoHoy || !root || document.querySelector('dialog[open]')) return; abriendoHoy = true;
     try {
       const f = dia(), c = carpetaDiario(), ruta = (c ? c + '/' : '') + f + '.md', busca = () => porClave.get(clave(sinMd(ruta))) || (porNombre.get(clave(f)) || []).find(x => raizV(x.ruta) === raizV(ruta)); let n = busca();
-      if (!n && await enCola(() => leeSiHay(ruta))) { await relee(); n = busca(); } // la ha traído otro dispositivo y aún no se había leído
+      if (n && n.falta) await leeYa(n);
+      if (!n && !cargando && await enCola(() => leeSiHay(ruta))) { await relee(); n = busca(); } // la ha traído otro dispositivo y aún no se había leído
       const nueva = !n; if (nueva) { const t = new Date(f + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); n = crea(ruta); cambia(n, `# ${t[0].toUpperCase() + t.slice(1)}\n\n`); conPadres(c).forEach(x => dirs.add(x)); }
       $('#q').value = ''; ve({ vista: 'nota', ruta: n.ruta, modo: 'editar' }); const x = $('#txt'); if (x) { x.focus({ preventScroll: !nueva }); x.setSelectionRange(x.value.length, x.value.length); x.scrollTop = x.scrollHeight; }
     } catch (e) { setStatus('No se pudo abrir la nota de hoy: ' + e.message, true); } finally { abriendoHoy = false; }
@@ -745,7 +795,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const abriendoCar = new Set();
   async function abreNotaCar(c) { // la crea si falta
     if (abriendoCar.has(c)) return; abriendoCar.add(c);
-    try { let n = notaDeCar(c); if (!n && await enCola(() => leeSiHay(rutaDeCar(c)))) { await relee(); n = notaDeCar(c); } const nueva = !n; if (nueva) n = creaNotaCar(c); ve({ vista: 'nota', ruta: n.ruta, modo: nueva ? 'editar' : 'leer' }); if (nueva) { const x = $('#txt'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }
+    try { let n = notaDeCar(c); if (!n && !cargando && await enCola(() => leeSiHay(rutaDeCar(c)))) { await relee(); n = notaDeCar(c); } const nueva = !n; if (nueva) n = creaNotaCar(c); ve({ vista: 'nota', ruta: n.ruta, modo: nueva ? 'editar' : 'leer' }); if (nueva) { const x = $('#txt'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }
     catch (e) { setStatus('No se pudo abrir la nota de la carpeta: ' + e.message, true); } finally { abriendoCar.delete(c); }
   }
   function creaNotaCar(c) { const n = crea(rutaDeCar(c)); cambia(n, `# ${nombre(n)}\n\n`); return n; }
@@ -794,6 +844,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     });
   }
   function pideQuitar(m) {
+    if (cargando) return trasCarga(() => pideQuitar(m)); // para contar bien los enlaces
     const den = r => r.startsWith(`@${m.n}/`), k = [...notas.values()].filter(x => !den(x.ruta) && x.links.some(l => { const d = resuelve(l, x); return d && den(d.ruta); })).length;
     const d = dialogo(`<h2>¿Quitar «@${esc(m.n)}» de la app?</h2><p>No se borra ni se mueve ningún archivo: solo deja de verse aquí. Puedes volver a añadirla con el mismo nombre.</p>${k ? `<p>${k === 1 ? '1 nota de otra carpeta enlaza' : k + ' notas de otras carpetas enlazan'} con ella; mientras tanto esos enlaces no llevarán a ningún sitio.</p>` : ''}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Quitar</button></div>`);
     d.alEnviar(async () => { await vacia(); if ([...notas.values()].some(n => n.sucio && den(n.ruta))) throw new Error('Tiene notas sin guardar.'); const h = actual; if (h && den(h.ruta)) actual = null; montes = montes.filter(x => x !== m); await guardaMontes(); await enCola(carga); if (h && !actual) ve({ vista: vista === 'global' ? 'global' : 'lista', ruta: null }, true); else pinta(true); flash(`«@${m.n}» ya no está en la app. Sus archivos siguen en su sitio.`); });
@@ -836,6 +887,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     });
   }
   function pideBorrarCarpeta(c) {
+    if (cargando) return trasCarga(() => pideBorrarCarpeta(c)); // para contar bien los enlaces
     const dentro = r => r.startsWith(c + '/'), nn = [...notas.keys()].filter(dentro).length, na = [...adjuntos.keys()].filter(dentro).length, cuantos = (k, u, v) => `${k} ${k === 1 ? u : v}`;
     const fuera = [...notas.values()].filter(x => !dentro(x.ruta) && x.links.some(l => { const d = resuelve(l, x), r = d ? d.ruta : esAdjunto(l) ? resuelveAdj(l.destino, x) : null; return r && dentro(r); })).length;
     const d = dialogo(`<h2>¿Borrar la carpeta «${esc(c)}»?</h2><p>${nn || na ? `Se moverá entera a <code>papelera</code>, con ${[nn && cuantos(nn, 'nota', 'notas'), na && cuantos(na, 'adjunto', 'adjuntos')].filter(Boolean).join(' y ')}.` : 'Está vacía.'}</p>${fuera ? `<p>${fuera === 1 ? '1 nota de fuera enlaza' : fuera + ' notas de fuera enlazan'} con su contenido; esos enlaces quedarán sin destino.</p>` : ''}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
@@ -843,6 +895,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   function ponEtiquetas(n, l) { const t = conEtiquetas(n.txt, l); if (t === n.txt) return; cambia(n, t); if (n === actual) ponTexto(); pinta(true); }
   function pideEtiquetas(n) {
+    if (n.falta) return leeYa(n).then(() => { if (!n.falta) pideEtiquetas(n); });
     const sel = new Map(etiquetas(n.txt, 'prop').map(x => [clave(x), x])), fijas = new Set(etiquetas(n.txt, 'texto').map(clave)), todas = todasEtiquetas();
     const d = dialogo(`<h2>Etiquetas de «${esc(nombre(n))}»</h2><div class="field"><label for="d-t">Buscar o crear</label><input id="d-t" autocomplete="off" autocapitalize="off" placeholder="Por ejemplo: física, proyecto/casa"><span class="hint">Separa varias con comas. Con / haces subetiquetas.</span></div><div class="chips" style="margin-top:12px;max-height:40vh;overflow:auto"></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Guardar</button></div>`);
     const i = d.querySelector('#d-t'), c = d.querySelector('.chips'), pinta1 = () => {
@@ -956,12 +1009,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 
   const dia = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   function pideBorrar(n) {
+    if (cargando) return trasCarga(() => pideBorrar(n)); // para contar bien los enlaces
     const k = entrantes(n).length;
     const d = dialogo(`<h2>¿Borrar «${esc(nombre(n))}»?</h2><p>${esDeCar(n.ruta) ? 'Es la nota de la carpeta: solo se borra ella, no lo que hay dentro. ' : ''}Se moverá a la carpeta <code>papelera</code>.${k ? ` La enlazan ${k} ${k === 1 ? 'nota' : 'notas'}; esos enlaces quedarán como «sin crear».` : ''}</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
     d.alEnviar(async () => { const era = n === actual; await borra(n); if (era) ve({ vista: 'lista', ruta: null }, true); else pinta(true); });
   }
+  const seg = x => (x / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' s';
   $('#ajustes').onclick = () => {
-    const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${activas()} notas${montes.length ? ' entre todas las carpetas' : ''}${activas() < notas.size ? ` (y ${notas.size - activas()} archivadas)` : ''} y ${g.aristas.filter(a => a.tipo !== 'tag' && a.tipo !== 'car').length} relaciones. Las notas borradas están en <code>papelera/</code>.</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<h3 style="margin:14px 0 4px">Carpetas</h3><div class="fd"><span class="it">@${esc(nomPrinc())}<small>principal · ${esc(root.name)}</small></span><button type="button" data-sn="">Cambiar nombre</button></div>${montes.map((m, i) => `<div class="fd"><span class="it">@${esc(m.n)}<small>${esc(m.h.name)}${m.ok ? '' : ' · sin abrir'}</small></span><button type="button" data-sn="${i}">⋯</button></div>`).join('')}<div class="fila" style="justify-content:flex-start;margin:6px 0 14px"><button type="button" class="btn" id="s-a">Añadir carpeta</button></div><div class="field"><label for="s-d">Carpeta de las notas del día</label><input id="s-d" value="${esc(carpetaDiario())}" list="s-dc" autocomplete="off"><datalist id="s-dc">${carpetas().filter(c => !esArch(c)).map(c => `<option value="${esc(c)}">`).join('')}</datalist><span class="hint">Vacío: en la carpeta principal. Se crea sola con la primera nota.</span></div><div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar la principal</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
+    const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${activas()} notas${montes.length ? ' entre todas las carpetas' : ''}${activas() < notas.size ? ` (y ${notas.size - activas()} archivadas)` : ''} y ${g.aristas.filter(a => a.tipo !== 'tag' && a.tipo !== 'car').length} relaciones. Las notas borradas están en <code>papelera/</code>.${tiempos ? ` Al abrir: ${seg(tiempos.lista)} en ver qué archivos hay y ${seg(tiempos.texto)} en leer ${tiempos.n} notas.` : ''}</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<h3 style="margin:14px 0 4px">Carpetas</h3><div class="fd"><span class="it">@${esc(nomPrinc())}<small>principal · ${esc(root.name)}</small></span><button type="button" data-sn="">Cambiar nombre</button></div>${montes.map((m, i) => `<div class="fd"><span class="it">@${esc(m.n)}<small>${esc(m.h.name)}${m.ok ? '' : ' · sin abrir'}</small></span><button type="button" data-sn="${i}">⋯</button></div>`).join('')}<div class="fila" style="justify-content:flex-start;margin:6px 0 14px"><button type="button" class="btn" id="s-a">Añadir carpeta</button></div><div class="field"><label for="s-d">Carpeta de las notas del día</label><input id="s-d" value="${esc(carpetaDiario())}" list="s-dc" autocomplete="off"><datalist id="s-dc">${carpetas().filter(c => !esArch(c)).map(c => `<option value="${esc(c)}">`).join('')}</datalist><span class="hint">Vacío: en la carpeta principal. Se crea sola con la primera nota.</span></div><div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar la principal</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
     d.querySelector('#s-d').onchange = e => { try { const v = e.target.value.trim().replace(/^\/+|\/+$/g, ''), c = v ? sinMd(rutaValida(v)) : ''; if (clave(sinV(c)).split('/')[0] === PAPELERA) throw new Error('«papelera» está reservada para lo borrado.'); ls(claveDiario(), c); e.target.value = c; flash('Carpeta del diario guardada.'); } catch (er) { e.target.value = carpetaDiario(); setStatus(er.message, true); } };
     d.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => { d.close(); b.dataset.sn === '' ? pideNombre(null) : menuMonte(montes[+b.dataset.sn]); }); d.querySelector('#s-a').onclick = () => { d.close(); anadeCarpeta(); };
     d.alEnviar(() => { }); d.querySelector('#s-r').onclick = () => { d.close(); relee(true); }; d.querySelector('#s-c').onclick = () => { d.close(); pickRoot(); };
@@ -1230,7 +1285,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
         for (const n of todas) { if (norm(sinMd(n.ruta)).includes(k)) a.push(item(n, esc(carpetaDe(n.ruta)))); else if (norm(n.txt).includes(k)) { const l = n.txt.split('\n').find(l => norm(l).includes(k)) || '', i = Math.max(0, norm(l).indexOf(k) - 30); b.push(item(n, esc((i ? '…' : '') + l.slice(i, i + 110)))); } }
         r = a.concat(b, [...adjuntos.keys()].filter(x => norm(nomAdj(x)).includes(k)).sort(orden).map(itemAdj));
       }
-      ar.innerHTML = `<p class="hint" style="margin:4px 9px">${r.length} ${r.length === 1 ? 'resultado' : 'resultados'}</p>` + r.slice(0, 300).join('');
+      ar.innerHTML = `<p class="hint" style="margin:4px 9px">${r.length} ${r.length === 1 ? 'resultado' : 'resultados'}${cargando ? ' · aún leyendo notas…' : ''}</p>` + r.slice(0, 300).join('');
     } else {
       // Las carpetas sin notas (adjuntos/) salen plegadas; lo que se abra o cierre a mano se recuerda.
       const est = lsJson('carpetas', {}), nodo = c => ({ c, notas: [], adj: [], sub: new Map(), n: 0, conNotas: false }), raiz = nodo('');
@@ -1262,15 +1317,16 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function pintaNota() {
     const v = $('#nota'), n = actual; v.dataset.ruta = n ? n.ruta : '';
     if (!n) { v.innerHTML = '<div class="hero"><h2>Ninguna nota abierta</h2><p>Elige una de la lista, crea una con <b>+</b> o entra por el mapa global.</p></div>'; return; }
-    const ed = modo === 'editar', b = (m, t, c) => `<button data-m="${m}" class="${c || ''}" aria-pressed="${modo === m || (m === 'leer' && modo === 'rel' && !esMovil())}">${t}</button>`;
+    const ed = modo === 'editar' && !n.falta, b = (m, t, c) => `<button data-m="${m}" class="${c || ''}" aria-pressed="${modo === m || (m === 'leer' && modo === 'rel' && !esMovil())}">${t}</button>`;
     const sup = superior(n);
     v.innerHTML = `<div class="barra"><div class="tit">${esc(nombre(n))}${sup ? `<small data-fn="${esc(carpetaDe(sup.ruta))}" role="link" tabindex="0" title="Abrir la nota de «${esc(nombre(sup))}»">${esc(carpetaDe(n.ruta))}</small>` : `<small>${esc(carpetaDe(n.ruta))}</small>`}</div><div class="seg">${b('leer', 'Leer')}${b('editar', 'Editar')}${b('rel', 'Mapa', 'solo-movil')}</div><button class="btn ico" id="ren" title="Renombrar o mover" aria-label="Renombrar o mover">✎</button><button class="btn ico" id="bor" title="Borrar" aria-label="Borrar">🗑</button></div><div class="etqs" id="etqs"></div>`
       + (ed ? `<div id="fmt" role="toolbar" aria-label="Formato"><select id="f-h" aria-label="Encabezado"><option value="">Encabezado</option><option value="1">Título 1</option><option value="2">Título 2</option><option value="3">Título 3</option><option value="4">Título 4</option><option value="0">Texto normal</option></select>${BOTONES.map(([k, t, n]) => `<button data-f="${k}" title="${n}" aria-label="${n}">${t}</button>`).join('')}</div><textarea id="txt" spellcheck="false" autocomplete="off" writingsuggestions="false" aria-label="Texto de la nota" placeholder="Escribe en Markdown. Enlaza conceptos con [[Nombre]]."></textarea>` : `<article id="leer" class="leer" tabindex="0"></article>`);
-    v.querySelectorAll('[data-m]').forEach(x => x.onclick = () => { ve({ vista: 'nota', modo: x.dataset.m }, true); if (modo === 'editar') $('#txt').focus({ preventScroll: true }); });
+    v.querySelectorAll('[data-m]').forEach(x => x.onclick = () => { ve({ vista: 'nota', modo: x.dataset.m }, true); const tx = $('#txt'); if (modo === 'editar' && tx) tx.focus({ preventScroll: true }); });
     const fs = v.querySelector('.tit [data-fn]'); if (fs) fs.onkeydown = e => { if (e.key === 'Enter') fs.click(); };
     pintaEtqs(); $('#ren').onclick = () => pideRenombrar(n); $('#bor').onclick = () => pideBorrar(n);
     $('#app').style.setProperty('--alto-barra', v.querySelector('.barra').offsetHeight + 'px');
-    if (ed) { conectaEditor(n); if (!n.txt) $('#txt').focus(); } else { const l = $('#leer'); l.innerHTML = n.txt.trim() ? html(n) : '<p class="hint">Nota vacía. Pulsa «Editar» para escribir.</p>'; l.onclick = clicLectura; l.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-diag]')) { e.preventDefault(); editaDiagrama(e.target.dataset.adj); } }; ponImagenes(l); }
+    if (ed) { conectaEditor(n); if (!n.txt) $('#txt').focus(); } else { const l = $('#leer'); l.innerHTML = n.falta ? '<p class="hint">Leyendo la nota…</p>' : n.txt.trim() ? html(n) : '<p class="hint">Nota vacía. Pulsa «Editar» para escribir.</p>'; l.onclick = clicLectura; l.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-diag]')) { e.preventDefault(); editaDiagrama(e.target.dataset.adj); } }; ponImagenes(l); }
+    if (n.falta) leeYa(n);
   }
   function ponTexto() { // el texto de la nota abierta ha cambiado desde fuera del editor
     pintaEtqs(); const t = $('#txt'); if (t && modo === 'editar') { const s = t.selectionStart, y = t.scrollTop; t.value = actual.txt; t.setSelectionRange(s, s); t.scrollTop = y; }
@@ -1315,7 +1371,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
 
   /* ---------- editor ---------- */
-  const BOTONES = [['b', '<b>N</b>', 'Negrita (Ctrl+B)'], ['i', '<i>C</i>', 'Cursiva (Ctrl+I)'], ['s', '<s>T</s>', 'Tachado'], ['m', '<mark>R</mark>', 'Resaltado'], ['nota', '[[ ]] Nota', 'Enlazar otra nota'], ['web', '🔗 Web', 'Enlace a una web (Ctrl+K)'], ['img', '🖼 Imagen', 'Insertar imagen'], ['diag', '◇ Diagrama', 'Insertar un diagrama o interfaz, o editar el de esta línea'], ['tabla', '▦ Tabla', 'Insertar tabla'],
+  const BOTONES = [['b', '<b>N</b>', 'Negrita (Ctrl+B)'], ['i', '<i>C</i>', 'Cursiva (Ctrl+I)'], ['s', '<s>T</s>', 'Tachado'], ['m', '<mark>R</mark>', 'Resaltado'], ['nota', '[[ ]] Nota', 'Enlazar otra nota'], ['web', '🔗 Enlace', 'Enlace a una web, mapa, teléfono, WhatsApp, SMS o correo (Ctrl+K)'], ['img', '🖼 Imagen', 'Insertar imagen'], ['diag', '◇ Diagrama', 'Insertar un diagrama o interfaz, o editar el de esta línea'], ['tabla', '▦ Tabla', 'Insertar tabla'],
     ['li', '• Lista', 'Lista'], ['num', '1. Lista', 'Lista numerada'], ['ta', '☑ Tarea', 'Lista de tareas'], ['cita', '❝ Cita', 'Cita'], ['cod', '&lt;/&gt;', 'Código'], ['hr', '―', 'Línea separadora'], ['tag', '#', 'Etiqueta'], ['undo', '↶', 'Deshacer'], ['redo', '↷', 'Rehacer']];
   const PAR = { b: '**', i: '*', s: '~~', m: '==' };
   function envuelve(t, x) { // pone o quita marcas alrededor de la selección, sin abarcar los espacios de los bordes
@@ -1335,14 +1391,46 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const a = t.selectionStart, v = t.value, pre = !a || /\n\n$/.test(v.slice(0, a)) ? '' : v[a - 1] === '\n' ? '\n' : '\n\n', post = v.slice(t.selectionEnd).startsWith('\n\n') ? '' : v[t.selectionEnd] === '\n' ? '\n' : '\n\n';
     inserta(t, pre + s + post); if (desde !== undefined) t.setSelectionRange(a + pre.length + desde, a + pre.length + desde + (largo || 0));
   }
+  // Tipos de enlace del ayudante: [nombre, etiqueta del dato, ejemplo, teclado, etiqueta del dato opcional]
+  const TIPOS_ENL = {
+    web: ['🔗 Página web', 'Dirección', 'https://', 'url'], mapa: ['📍 Mapa', 'Dirección, lugar o coordenadas', 'Plaza Mayor 1, Madrid', 'text'],
+    tel: ['📞 Teléfono', 'Número', '600 000 000', 'tel'], wa: ['💬 WhatsApp', 'Número', '600 000 000', 'tel', 'Mensaje (opcional)'],
+    sms: ['✉ SMS', 'Número', '600 000 000', 'tel', 'Mensaje (opcional)'], mail: ['📧 Correo', 'Correo', 'nombre@ejemplo.com', 'email', 'Asunto (opcional)'] };
+  const reCorreo = /^[^\s@/:?&]+@[^\s@/:?&]+\.[^\s@/:?&]+$/, reCoord = /^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/;
+  const numTel = x => { const n = x.replace(/[\s().\-\/]/g, '').replace(/^00/, '+'); return /^\+?\d{3,15}$/.test(n) ? n : null; };
+  function tipoEnl(s) { // qué parece el texto seleccionado; null si no se sabe
+    if (/^(https?:\/\/|www\.)\S+$/i.test(s)) return 'web'; if (reCorreo.test(s)) return 'mail'; if (reCoord.test(s)) return 'mapa';
+    const n = numTel(s); return n && n.replace('+', '').length >= 9 ? 'tel' : null;
+  }
+  function direccionEnl(k, x, extra) { // → [dirección, texto por defecto]; lanza el motivo si el dato no vale
+    x = x.trim(); extra = extra.trim(); const cod = v => encodeURIComponent(v), fin = u => u.replace(/\(/g, '%28').replace(/\)/g, '%29');
+    if (k === 'mapa') {
+      if (!x) throw new Error('Escribe la dirección o el lugar.'); const m = reCoord.exec(x); if (m && (Math.abs(m[1]) > 90 || Math.abs(m[2]) > 180)) throw new Error('Esas coordenadas no existen: primero la latitud y luego la longitud.');
+      return [fin(m ? `geo:${m[1]},${m[2]}?q=${m[1]},${m[2]}` : 'geo:0,0?q=' + cod(x)), x];
+    }
+    if (k === 'mail') { if (!reCorreo.test(x)) throw new Error(x ? 'Ese correo no es válido.' : 'Escribe el correo.'); return [fin('mailto:' + x + (extra ? '?subject=' + cod(extra) : '')), x]; }
+    if (k !== 'web') {
+      let n = numTel(x); if (!n) throw new Error(x ? 'Ese número no es válido.' : 'Escribe el número.'); if (k === 'tel') return ['tel:' + n, x]; if (k === 'sms') return [fin('sms:' + n + (extra ? '?body=' + cod(extra) : '')), x];
+      if (/^[6-9]\d{8}$/.test(n)) n = '+34' + n; if (!n.startsWith('+')) throw new Error('WhatsApp necesita el prefijo del país, por ejemplo +34.'); // sin prefijo, un número de 9 cifras se toma como español
+      return [fin('https://wa.me/' + n.slice(1) + (extra ? '?text=' + cod(extra) : '')), x];
+    }
+    let u = x; if (!u) throw new Error('Escribe la dirección.'); if (/\s/.test(u)) throw new Error('La dirección no puede llevar espacios.'); if (/^[^@/:]+@[^@/:]+$/.test(u)) u = 'mailto:' + u; else if (!/^[a-z][a-z0-9+.-]*:/i.test(u) || /^[^/:]+:\d/.test(u)) u = 'https://' + u;
+    if (!ES_FUERA.test(u)) throw new Error('Solo se admiten direcciones web, de correo, teléfono, SMS o mapa.');
+    return [fin(u), u.replace(/^(https?:\/\/|mailto:|tel:|sms:|geo:)/i, '')];
+  }
   function pideWeb(t) {
-    const a = t.selectionStart, b = t.selectionEnd, s = t.value.slice(a, b).trim(), esU = /^(https?:\/\/|www\.)\S+$/i.test(s);
-    const d = dialogo(`<h2>Enlace a una web</h2><div class="field"><label for="d-u">Dirección</label><input id="d-u" inputmode="url" placeholder="https://" autocomplete="off" value="${esU ? esc(s) : ''}"></div><div class="field" style="margin-top:10px"><label for="d-t">Texto</label><input id="d-t" autocomplete="off" value="${esU ? '' : esc(s.replace(/\n/g, ' '))}"></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Insertar</button></div>`);
-    d.alEnviar(() => {
-      let u = d.querySelector('#d-u').value.trim(); if (!u) throw new Error('Escribe la dirección.'); if (/\s/.test(u)) throw new Error('La dirección no puede llevar espacios.'); if (/^[^@/:]+@[^@/:]+$/.test(u)) u = 'mailto:' + u; else if (!/^[a-z][a-z0-9+.-]*:/i.test(u) || /^[^/:]+:\d/.test(u)) u = 'https://' + u;
-      if (!/^(https?|mailto|tel):/i.test(u)) throw new Error('Solo se admiten direcciones web, de correo o de teléfono.');
-      const x = d.querySelector('#d-t').value.trim().replace(/[\[\]]/g, '') || u.replace(/^(https?:\/\/|mailto:|tel:)/i, ''); return () => { t.focus(); t.setSelectionRange(a, b); inserta(t, `[${x}](${u.replace(/\(/g, '%28').replace(/\)/g, '%29')})`); };
-    });
+    const a = t.selectionStart, b = t.selectionEnd, s = t.value.slice(a, b).trim().replace(/\s*\n\s*/g, ' '), k0 = tipoEnl(s);
+    const d = dialogo(`<h2>Insertar enlace</h2><div class="field"><label for="d-k">Qué abre</label><select id="d-k">${Object.entries(TIPOS_ENL).map(([k, x]) => `<option value="${k}">${x[0]}</option>`).join('')}</select></div><div class="field" style="margin-top:10px"><label for="d-u" id="d-ul"></label><input id="d-u" autocomplete="off" value="${k0 ? esc(s) : ''}"></div><div class="field" style="margin-top:10px" id="d-xc"><label for="d-x" id="d-xl"></label><input id="d-x" autocomplete="off"></div><div class="field" style="margin-top:10px"><label for="d-t">Texto que se ve (opcional)</label><input id="d-t" autocomplete="off" value="${k0 ? '' : esc(s)}"></div><p class="hint" id="d-p" style="margin:10px 0 0;overflow-wrap:anywhere"></p><div class="fila"><a class="btn" id="d-pr" style="margin-right:auto;text-decoration:none">Probar</a><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Insertar</button></div>`);
+    const q = x => d.querySelector('#d-' + x), sel = q('k'), u = q('u'), pr = q('pr'); sel.value = k0 || 'web';
+    const lee = () => { const [dir, tx] = direccionEnl(sel.value, u.value, q('xc').hidden ? '' : q('x').value); return [dir, `[${(q('t').value.trim() || tx).replace(/[\[\]]/g, '')}](${dir})`]; };
+    const mira = () => { try { const [dir, md] = lee(); q('p').textContent = md; pr.hidden = false; const x = document.createElement('div'); x.innerHTML = `<a ${attrFuera(dir)}></a>`; for (const n of ['href', 'target', 'rel']) { const v = x.firstChild.getAttribute(n); if (v) pr.setAttribute(n, v); else pr.removeAttribute(n); } } catch (e) { q('p').textContent = ''; pr.hidden = true; } };
+    const cambia = () => {
+      const [, et, ej, tec, ex] = TIPOS_ENL[sel.value]; q('ul').textContent = et; u.placeholder = ej; u.inputMode = tec; q('xc').hidden = !ex; q('xl').textContent = ex || '';
+      if (sel.value === 'mapa' && !u.value && s) u.value = s; // lo seleccionado suele ser la propia dirección
+      d.querySelector('.error').hidden = true; mira();
+    };
+    sel.onchange = () => { cambia(); u.focus(); }; d.addEventListener('input', mira); cambia(); u.focus();
+    d.alEnviar(() => { const md = lee()[1]; return () => { t.focus(); t.setSelectionRange(a, b); inserta(t, md); }; });
   }
   function pideTabla(t) {
     const a = t.selectionStart, b = t.selectionEnd, d = dialogo('<h2>Insertar tabla</h2><div style="display:flex;gap:12px"><div class="field" style="flex:1"><label for="d-k">Columnas</label><input id="d-k" type="number" min="1" max="12" value="3"></div><div class="field" style="flex:1"><label for="d-f">Filas</label><input id="d-f" type="number" min="1" max="50" value="3"></div></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Insertar</button></div>');
@@ -1433,6 +1521,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     });
   }
   function pideBorrarAdj(r) {
+    if (cargando) return trasCarga(() => pideBorrarAdj(r));
     const u = usos(r), l = u.slice(0, 5).map(x => `«${esc(nombre(x))}»`).join(', ') + (u.length > 5 ? '…' : '');
     const d = dialogo(`<h2>¿Borrar «${esc(nomAdj(r))}»?</h2><p>Se moverá a la carpeta <code>papelera</code>.</p>${u.length ? `<p>Lo ${u.length === 1 ? 'usa 1 nota' : `usan ${u.length} notas`}: ${l}.</p><label class="check"><input type="checkbox" id="d-q" checked> Quitarlo también de ${u.length === 1 ? 'esa nota' : 'esas notas'}</label>` : '<p>No lo usa ninguna nota.</p>'}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
     d.alEnviar(async () => { const q = d.querySelector('#d-q'); await borraAdj(r, !!q && q.checked); pinta(true); if (!hayError()) flash('Movido a la papelera.'); });

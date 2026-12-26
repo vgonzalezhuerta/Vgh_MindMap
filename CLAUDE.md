@@ -34,9 +34,13 @@ Sin backend, sin build.
 - **Markdown** — `bloques()` y `linea()`. Todo el texto pasa por `esc()`; el HTML de las notas no se interpreta.
 - **Disco** — toda operación va por `enCola()`, en serie. No llamar a `enCola` desde dentro de la cola (se bloquea).
   `escribeNota()` detecta cambios externos comparando con `n.base`.
+- **Primera lectura** — `cargaPrimera()` crea todas las notas con `falta: true` (sin texto), pinta y las va rellenando con la cola
+  ocupada; `leeYa()` adelanta una. No escribir nunca una nota con `falta`. `turno` descarta la lectura si se cambia de carpeta.
 - **Renombrar** — `renombra()` y `renombraCarpeta()` mueven en disco; `traslada()` apunta el destino de cada enlace,
   cambia las rutas y reescribe los que ya no llevan ahí.
 - **Editor** — `BOTONES` y `formato()`; se inserta con `inserta()` para que funcione deshacer.
+- **Enlaces a otras apps** — `pideWeb()` es el ayudante (`TIPOS_ENL`, `direccionEnl()`); `ES_FUERA` son los esquemas admitidos y
+  `attrFuera()` pone el `href` al leer (`geo:` pasa a Google Maps fuera de Android).
 - **Diagramas** — `editaDiagrama()` abre `drawio/index.html` en un iframe y habla con él por `postMessage` (protocolo
   JSON de embed). Sin `allow-popups` y con su propia CSP, para que nada salga. En `sw.js` tiene caché propia (`DRAWIO`).
 - **Enlaces en diagramas** — rutas relativas codificadas en el atributo `link`; `diags` los guarda, `zonasDiag()` pone los

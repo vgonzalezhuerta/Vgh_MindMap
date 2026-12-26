@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13 implementadas (versión `mindmap-v15`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13, 19 y 20 implementadas (versión `mindmap-v16`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -321,6 +321,46 @@ una nota de la carpeta y que los enlaces la abren.
 
 ---
 
+### User Story 19 - Enlaces que abren otras apps, con ayuda (Priority: P2) ✅
+
+Con «🔗 Enlace» elijo qué quiero abrir (página web, mapa, teléfono, WhatsApp, SMS o correo), escribo el dato normal y la app
+pone el formato. Al leer la nota, un toque abre la app que corresponda.
+
+**Independent Test**: Seleccionar una dirección inventada, pulsar «🔗 Enlace», elegir «Mapa», insertar y comprobar que la nota
+contiene `[...](geo:0,0?q=...)` y que al leerla el enlace abre un mapa.
+
+**Acceptance Scenarios**:
+
+1. **Given** edito, **When** pulso «🔗 Enlace» (o Ctrl+K), **Then** elijo el tipo y veo solo los campos de ese tipo, con el
+   Markdown resultante debajo mientras escribo.
+2. **Given** texto seleccionado que parece una web, un correo, un teléfono o unas coordenadas, **Then** el tipo y el dato ya
+   vienen puestos; si no se reconoce, queda como texto del enlace, y al elegir «Mapa» también como dirección.
+3. **Given** un dato no válido, **When** pulso «Insertar», **Then** la app dice qué falla y no inserta nada.
+4. **Given** «Probar», **Then** abre el enlace sin insertarlo.
+5. **Given** un enlace de mapa, **When** lo pulso, **Then** en Android se abre la app de mapas y en un ordenador, Google Maps en
+   el navegador.
+
+---
+
+### User Story 20 - Usar la app mientras se leen las notas (Priority: P1) ✅
+
+Con muchas notas no espero a que se lean todas: en cuanto se sabe qué archivos hay, veo la lista completa y puedo trabajar; el
+contenido va llegando, primero el de las notas modificadas hace menos.
+
+**Independent Test**: Con una carpeta de 500 notas inventadas y un disco lento simulado, abrir una nota antigua antes de que
+acabe la lectura, editarla y comprobar que se guarda y que ninguna otra nota cambia en disco.
+
+**Acceptance Scenarios**:
+
+1. **Given** abro la carpeta, **Then** la lista completa sale en cuanto se conocen los archivos y la cabecera dice «Leyendo N
+   de M…»; los mapas y la búsqueda se completan solos cada segundo.
+2. **Given** aún se está leyendo, **When** abro una nota pendiente, **Then** se lee esa al momento.
+3. **Given** aún se está leyendo, **When** edito una nota, **Then** se guarda sin esperar al final.
+4. **Given** aún se está leyendo, **When** renombro, muevo o borro, **Then** se hace al acabar de leer, para no dejar enlaces rotos.
+5. **Given** Ajustes, **Then** veo cuánto tardó la última apertura.
+
+---
+
 ### Edge Cases
 
 - Carpeta sincronizada por Drive, OneDrive, iCloud o Dropbox: la app no lo impide, pero Ajustes y el README advierten
@@ -369,6 +409,12 @@ una nota de la carpeta y que los enlaces la abren.
 - **FR-012**: La app MUST releer la carpeta al volver a ella tras más de 20 segundos y guardar lo pendiente al
   ocultarse.
 
+- **FR-046**: Al abrir, la app MUST mostrar la lista en cuanto conozca los archivos y leer el contenido después, de lo más
+  reciente a lo más antiguo (según las fechas de la vez anterior), dejando usar lo ya leído. Entre sesiones solo se recuerdan
+  rutas y fechas, nunca el texto.
+- **FR-047**: Una nota aún sin leer MUST NOT poder editarse ni escribirse, y lo que cambia enlaces de otras notas MUST esperar a
+  que estén todas leídas.
+
 **Notas y edición**
 
 - **FR-013**: La app MUST mostrar Markdown con formato (encabezados, listas, tareas, tablas, citas, código, enlaces,
@@ -387,6 +433,11 @@ una nota de la carpeta y que los enlaces la abren.
 - **FR-019**: Un enlace a una nota inexistente MUST verse distinto y crearla al pulsarlo.
 - **FR-020**: La app MUST sugerir notas al escribir `[[` y etiquetas al escribir `#`.
 - **FR-021**: La app MUST reconocer etiquetas en el texto y en `tags:` de la cabecera, y buscar por ellas.
+
+- **FR-044**: El editor MUST ofrecer un ayudante que componga enlaces a páginas web, mapas (`geo:`), teléfonos (`tel:`), WhatsApp
+  (`https://wa.me/`), SMS (`sms:`) y correos (`mailto:`) como Markdown normal, validando el dato y mostrando el resultado.
+- **FR-045**: Un enlace a otra app MUST abrirse solo cuando el usuario lo pulsa, y MUST llevar únicamente lo escrito en ese
+  enlace, nunca el resto de la nota. Es una acción del usuario, no un envío de la app: FR-001 y FR-002 siguen intactos.
 
 **Organización**
 
