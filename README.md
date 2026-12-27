@@ -17,6 +17,9 @@ de Obsidian, puedes abrir esa misma carpeta.
 La app la recuerda y se abre sin conexión. Para instalarla, pulsa **Instalar** o usa «Instalar aplicación» en el menú
 del navegador.
 
+En un navegador que no puede abrir carpetas (Chrome de Android anterior a la 132) sale un **modo básico**: escribes notas,
+que se guardan en ese navegador, y con «Guardar .md» las descargas. No tiene mapa ni lee tus otras notas.
+
 ### Privacidad
 
 La app no envía nada: su política de seguridad (`Content-Security-Policy`) hace que el navegador bloquee cualquier

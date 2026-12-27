@@ -60,6 +60,8 @@ Sin backend, sin build.
   se ven en las notas y en ningún otro sitio. La papelera es `.papelera/`; `esPap()` reconoce también la de antes.
 - **Abrir desde otra app** — `abreDeFuera()` atiende `#abre=Nota#Sección` (lo usa GlobalManager). No pasarlo a `?…`: iría al servidor.
 - **Archivo** — `archiva()` archiva o recupera según `esArch()`; la ruta original es la de dentro de `archived/`.
+- **Modo básico** — `basico()` sustituye a la app si no hay `showDirectoryPicker`. Borradores en `localStorage` (`mm.basico.*`); solo
+  JS y CSS que entienda Chrome 101.
 - **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android y los botones ← →
   (`pos`, `tope`, `pintaIr()`); `mudadas` sigue a las notas renombradas.
 

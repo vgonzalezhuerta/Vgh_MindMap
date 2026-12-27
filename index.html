@@ -26,7 +26,7 @@
   --edge:#3d4757; color-scheme:dark}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Roboto,sans-serif;overflow:hidden;
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,Roboto,sans-serif;overflow:hidden;
   padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 [hidden]{display:none!important}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -58,6 +58,8 @@ input[type=search],.field input,.field select{width:100%;min-width:0;padding:8px
 .hero h2,.hero p{margin:0}.hero p{color:var(--muted)}
 .fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #inicio{flex:1;overflow:auto;padding:0 16px}
+#basico{max-width:760px;margin:0 auto;padding:14px 0;display:flex;flex-direction:column;gap:10px}#basico p{margin:0}
+#basico.edita{height:100%}#basico textarea{flex:1;min-height:120px;width:100%;resize:none;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:12px;font:16px/1.6 var(--mono)}
 /* Tres columnas en escritorio; una sola vista en el móvil, con pestañas abajo */
 #app{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 330px;grid-template-areas:"lista centro panel"}
 #lista{grid-area:lista;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
@@ -227,7 +229,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
   // Lo que otra app guarda en una carpeta «.adjuntos» (Casas, por ejemplo) no sale en la lista ni en los mapas, pero sus fotos sí se ven en las notas.
   let ocultos = new Map(); const hAdj = r => adjuntos.get(r) || ocultos.get(r);
-  const VERSION = 'mindmap-v17'; // la misma que en sw.js
+  const VERSION = 'mindmap-v18'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -1781,10 +1783,44 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   window.addEventListener('appinstalled', () => { oferta = null; $('#instalar').hidden = true; flash('App instalada.'); });
   $('#instalar').onclick = async () => { if (!oferta) return; const o = oferta; oferta = null; $('#instalar').hidden = true; o.prompt(); await o.userChoice; };
 
+  /* ---------- modo básico (navegadores que no abren carpetas) ---------- */
+  // Borradores en localStorage (clave mm.basico.<id>): se escriben al momento, así no se pierde nada si Android cierra la app.
+  // Cada nota: t título, x texto, m última modificación, g modificación que ya se mandó a Descargas.
+  function basico() {
+    const v = $('#inicio'), K = 'mm.basico.';
+    const lee = id => { try { return JSON.parse(localStorage.getItem(K + id)); } catch (e) { return null; } };
+    const pon = (id, n) => { try { localStorage.setItem(K + id, JSON.stringify(n)); return true; } catch (e) { setStatus('No se pudo guardar en este navegador: ' + e.message + '. Copia el texto antes de salir.', true); return false; } };
+    const todas = () => { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(K)) { const id = k.slice(K.length), n = lee(id); if (n) o.push([id, n]); } } } catch (e) { } return o.sort((a, b) => b[1].m - a[1].m); };
+    const dos = x => String(x).padStart(2, '0'), sello = d => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}h${dos(d.getMinutes())}`;
+    const estado = n => n.g === n.m ? 'Enviada a Descargas' : n.g ? 'Con cambios sin enviar a Descargas' : 'Solo en este navegador';
+    function lista() {
+      const ns = todas();
+      v.innerHTML = `<div id="basico"><p class="hint"><b>Modo básico.</b> Este navegador no puede abrir carpetas (hace falta Chrome 132 o posterior), así que no hay mapa. Escribe aquí y pulsa «Guardar .md» para tener la nota en Descargas. Hasta entonces solo está en este navegador: si borras sus datos, se pierde.</p><button class="btn primary" id="b-nueva">+ Nota nueva</button><div>${ns.map(([id, n]) => `<button class="it" data-id="${esc(id)}">${esc(n.t)}<small>${esc(estado(n))}</small></button>`).join('') || '<p class="hint">Aún no hay notas.</p>'}</div></div>`;
+      $('#b-nueva').onclick = () => { const d = new Date(); edita(d.getTime().toString(36), { t: sello(d), x: '', m: 0, g: 0 }); };
+      v.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const n = lee(b.dataset.id); if (n) edita(b.dataset.id, n); });
+    }
+    function edita(id, n) {
+      v.innerHTML = `<div id="basico" class="edita"><div class="fila"><button class="btn ico" id="b-atras">← Notas</button><button class="btn primary ico" id="b-md">Guardar .md</button><button class="btn danger ico" id="b-borra">Borrar</button></div><div class="field"><input id="b-t" aria-label="Título" autocomplete="off" spellcheck="false"></div><textarea id="b-x" aria-label="Texto de la nota" placeholder="Escribe aquí" spellcheck="false" autocomplete="off"></textarea><p class="hint" id="b-e" role="status"></p></div>`;
+      const t = $('#b-t'), x = $('#b-x'), e = $('#b-e'); t.value = n.t; x.value = n.x;
+      const di = () => { e.textContent = n.m ? estado(n) : ''; }; di();
+      t.oninput = x.oninput = () => { n.t = t.value.trim() || 'Sin título'; n.x = x.value; n.m = Math.max(Date.now(), n.m + 1); if (pon(id, n)) di(); };
+      $('#b-atras').onclick = lista;
+      $('#b-md').onclick = () => {
+        if (!n.x.trim()) return setStatus('La nota está vacía.', true);
+        const u = URL.createObjectURL(new Blob([n.x], { type: 'text/markdown' })), a = document.createElement('a');
+        a.href = u; a.download = limpiaNom(n.t) + '.md'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+        n.g = n.m; if (pon(id, n)) di();
+      };
+      $('#b-borra').onclick = () => { try { localStorage.removeItem(K + id); } catch (er) { } lista(); if (n.m) flash('Nota borrada de este navegador.', () => { pon(id, n); lista(); }); };
+      if (!n.m) x.focus();
+    }
+    lista();
+  }
+
   /* ---------- arranque ---------- */
   async function arranque() {
     const v = $('#inicio');
-    if (!('showDirectoryPicker' in window)) { v.innerHTML = '<div class="hero"><h2>Este navegador no puede abrir carpetas</h2><p>Las notas se guardan como archivos en una carpeta tuya, y eso solo lo permiten Chrome y Edge (escritorio y Android). Abre la app con uno de ellos.</p></div>'; return; }
+    if (!('showDirectoryPicker' in window)) return basico();
     const h = await recallRoot();
     if (h) try { if (await permiso(h, false)) { await abre(h); if (root) return; } } catch (e) { }
     v.innerHTML = `<div class="hero"><h2>Tus conceptos, relacionados</h2><p>Notas en archivos Markdown que se enlazan entre sí, con un mapa por nota y otro de todas. Los archivos se quedan en tu dispositivo, en la carpeta que elijas; si ya usas Obsidian, puede ser la misma.</p><p>Para que no acaben en ninguna nube, elige una carpeta que no esté sincronizada con Drive, OneDrive, iCloud o Dropbox. En Windows y Mac, «Documentos» y «Escritorio» a menudo lo están.</p><div class="fila">${h ? `<button class="btn primary" id="abrir">Abrir «${esc(h.name)}»</button><button class="btn" id="elegir">Elegir otra carpeta</button>` : '<button class="btn primary" id="elegir">Elegir carpeta</button>'}</div></div>`;

@@ -379,6 +379,20 @@ ni adjuntos, pero sí las fotos dentro de sus notas; y desde ellas quiero abrir 
 
 ---
 
+### User Story 22 - Escribir notas en un navegador antiguo (Priority: P2) ✅
+
+En un móvil viejo cuyo Chrome no puede abrir carpetas (anterior a la 132), quiero escribir notas y sacarlas como `.md`.
+
+**Acceptance Scenarios**:
+
+1. **Given** un navegador sin acceso a carpetas, **When** abro la app, **Then** sale el modo básico, que explica sus límites.
+2. **Given** escribo en una nota, **When** la app se cierra de golpe, **Then** el texto sigue ahí al volver.
+3. **Given** una nota con texto, **When** pulso «Guardar .md», **Then** se descarga un `.md` con ese texto exacto, y la lista
+   distingue las enviadas de las que tienen cambios sin enviar.
+4. **Given** borro una nota, **Then** puedo deshacerlo durante unos segundos.
+
+---
+
 ### Edge Cases
 
 - Carpeta sincronizada por Drive, OneDrive, iCloud o Dropbox: la app no lo impide, pero Ajustes y el README advierten
@@ -436,6 +450,8 @@ ni adjuntos, pero sí las fotos dentro de sus notas; y desde ellas quiero abrir 
 
 - **FR-048**: La app MUST ignorar las carpetas que empiezan por punto, salvo las imágenes y archivos de `.adjuntos/`, que MUST poder
   mostrarse dentro de las notas sin salir en la lista, la búsqueda ni los mapas.
+- **FR-050**: Sin acceso a carpetas, la app MUST ofrecer un modo básico: crear, editar, borrar y descargar notas como `.md`. Los
+  borradores MUST quedarse en el navegador, sin red, y la app MUST avisar de que se pierden si se borran sus datos.
 - **FR-049**: La app MUST abrir la nota y sección indicadas en `#abre=`. El nombre MUST ir solo en esa parte de la dirección, que el
   navegador no envía al servidor.
 
