@@ -56,6 +56,9 @@ Sin backend, sin build.
 - **Varias carpetas** — `montes`; sus rutas internas empiezan por `@nombre/`. Para separar carpeta y ruta: `raizV()`,
   `sinV()`, `enV()`; para enlaces, `destinoV()` y `conArroba()`. Un enlace sin @ solo busca en su propia carpeta. Todo
   acceso a disco pasa por `origen()`.
+- **Carpetas ocultas** — lo que empieza por punto no se lee, salvo `.adjuntos/` (`ocultos`, `oculto()`), donde Casas guarda sus fotos:
+  se ven en las notas y en ningún otro sitio. La papelera es `.papelera/`; `esPap()` reconoce también la de antes.
+- **Abrir desde otra app** — `abreDeFuera()` atiende `#abre=Nota#Sección` (lo usa GlobalManager). No pasarlo a `?…`: iría al servidor.
 - **Archivo** — `archiva()` archiva o recupera según `esArch()`; la ruta original es la de dentro de `archived/`.
 - **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android y los botones ← →
   (`pos`, `tope`, `pintaIr()`); `mudadas` sigue a las notas renombradas.

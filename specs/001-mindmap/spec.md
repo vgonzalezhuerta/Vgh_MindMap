@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13, 19 y 20 implementadas (versión `mindmap-v16`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13 y 19–21 implementadas (versión `mindmap-v17`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -152,7 +152,7 @@ Creo notas y carpetas, las renombro, muevo y borro sin romper enlaces.
    (`Carpeta/Nombre`); los nombres con caracteres no válidos se rechazan con un mensaje claro.
 2. **Given** renombro o muevo una nota, adjunto o carpeta (menú ⋯ o arrastrando), **Then** se mueve en disco y se
    reescriben todos los enlaces que apuntaban a ella.
-3. **Given** borro una nota, adjunto o carpeta, **Then** va a `papelera/` (nombre reservado) y la app avisa de cuántas
+3. **Given** borro una nota, adjunto o carpeta, **Then** va a `.papelera/` (nombre reservado) y la app avisa de cuántas
    notas la enlazan; un aviso permite deshacer.
 4. **Given** la lista, **When** busco texto o `#etiqueta`, **Then** se filtra la lista.
 
@@ -190,7 +190,7 @@ Añado otras carpetas del dispositivo con un nombre y las enlazo entre sí con `
 
 1. **Given** «+» → «Añadir otra carpeta del dispositivo», **Then** le doy un nombre y sus notas aparecen en la app.
 2. **Given** `[[@Nombre/Nota]]`, **Then** enlaza con esa carpeta; un enlace sin @ solo busca en su propia carpeta.
-3. **Given** Ajustes, **Then** puedo renombrar o quitar carpetas; cada una tiene su `papelera/`, `archived/` y
+3. **Given** Ajustes, **Then** puedo renombrar o quitar carpetas; cada una tiene su `.papelera/`, `archived/` y
    `adjuntos/`.
 
 ---
@@ -361,13 +361,32 @@ acabe la lectura, editarla y comprobar que se guarda y que ninguna otra nota cam
 
 ---
 
+### User Story 21 - Convivir con las otras apps en la misma carpeta (Priority: P1) ✅
+
+Otras apps mías (listas de tareas, casas) guardan notas en mi carpeta. En la lista de MindMap no quiero ver sus papeleras, copias
+ni adjuntos, pero sí las fotos dentro de sus notas; y desde ellas quiero abrir una nota o una sección concreta.
+
+**Independent Test**: Con una carpeta inventada `Casa/` que tenga `Casa.md` con `![[plano.png]]`, `.adjuntos/plano.png`,
+`.copias/` y `.papelera/`, abrirla y comprobar que solo se lista la nota y que la imagen se ve al leerla.
+
+**Acceptance Scenarios**:
+
+1. **Given** una carpeta cuyo nombre empieza por punto, **Then** ni ella ni su contenido salen en la lista, la búsqueda o los mapas.
+2. **Given** una nota con `![[foto.jpg]]` que solo está en una `.adjuntos/`, **Then** la foto se ve; si varias carpetas tienen ese
+   nombre, se usa la más cercana por encima de la nota.
+3. **Given** renombro o muevo una carpeta, **Then** lo que tenga oculto va con ella.
+4. **Given** otra app abre la dirección con `#abre=Nota#Sección`, **Then** se abre esa nota en esa sección; si no existe, se avisa.
+
+---
+
 ### Edge Cases
 
 - Carpeta sincronizada por Drive, OneDrive, iCloud o Dropbox: la app no lo impide, pero Ajustes y el README advierten
   de que así las notas sí salen del dispositivo.
 - El navegador retira el permiso de la carpeta: la app lo dice y ofrece recuperarlo; nada se pierde de la pantalla.
 - Una carpeta añadida no está disponible: aparece como «sin abrir» y sus enlaces no se rompen.
-- Nombre `papelera` para una nota o carpeta: rechazado, está reservado.
+- Nombre `papelera` para una nota o carpeta: rechazado, está reservado. La `papelera/` de versiones anteriores a la v17 sigue
+  sin leerse; no se mueve ni se borra.
 - Imágenes de internet en una nota: se muestran como enlace, no se cargan.
 - Notas con saltos de línea de Windows: se conservan al guardar.
 - `repaso.json` de una versión antigua en la carpeta: se ignora.
@@ -393,7 +412,7 @@ acabe la lectura, editarla y comprobar que se guarda y que ninguna otra nota cam
 - **FR-004**: Las notas MUST NOT guardarse nunca en el repositorio de la app.
 - **FR-005**: Las notas MUST seguir siendo archivos `.md` normales compatibles con Obsidian, sin metadatos propios. La
   app MUST NOT crear archivos propios en la carpeta; solo escribe lo que el usuario crea o pide guardar, más
-  `adjuntos/`, `papelera/` y `archived/`.
+  `adjuntos/`, `.papelera/` y `archived/`.
 - **FR-006**: La app MUST desactivar el corrector y la traducción del navegador sobre las notas.
 - **FR-007**: La app MUST advertir de que una carpeta sincronizada por otro programa sí saca las notas del dispositivo.
 
@@ -414,6 +433,11 @@ acabe la lectura, editarla y comprobar que se guarda y que ninguna otra nota cam
   rutas y fechas, nunca el texto.
 - **FR-047**: Una nota aún sin leer MUST NOT poder editarse ni escribirse, y lo que cambia enlaces de otras notas MUST esperar a
   que estén todas leídas.
+
+- **FR-048**: La app MUST ignorar las carpetas que empiezan por punto, salvo las imágenes y archivos de `.adjuntos/`, que MUST poder
+  mostrarse dentro de las notas sin salir en la lista, la búsqueda ni los mapas.
+- **FR-049**: La app MUST abrir la nota y sección indicadas en `#abre=`. El nombre MUST ir solo en esa parte de la dirección, que el
+  navegador no envía al servidor.
 
 **Notas y edición**
 
@@ -444,7 +468,7 @@ acabe la lectura, editarla y comprobar que se guarda y que ninguna otra nota cam
 - **FR-022**: Los usuarios MUST poder crear, renombrar, mover (también arrastrando), archivar, recuperar y borrar
   notas, adjuntos y carpetas; al renombrar o mover, la app MUST reescribir todos los enlaces afectados, también los de
   los diagramas.
-- **FR-023**: Borrar MUST mover a `papelera/`, avisar de cuántas notas enlazan lo borrado y permitir deshacer.
+- **FR-023**: Borrar MUST mover a `.papelera/`, avisar de cuántas notas enlazan lo borrado y permitir deshacer.
 - **FR-024**: Archivar MUST mover a `archived/` con la misma estructura, sacarlo del mapa y mantener los enlaces.
 - **FR-025**: La app MUST ofrecer «Nota de hoy» (Alt+H) en una carpeta de diario configurable.
 - **FR-026**: Cada carpeta MUST poder tener su nota de carpeta, que se renombra con ella.
@@ -493,7 +517,7 @@ acabe la lectura, editarla y comprobar que se guarda y que ninguna otra nota cam
 ### Key Entities
 
 - **Carpeta principal y carpetas añadidas**: carpetas del dispositivo con nombre (`@Nombre`), permiso recordado y sus
-  `adjuntos/`, `papelera/` y `archived/`.
+  `adjuntos/`, `.papelera/` y `archived/`.
 - **Nota**: archivo `.md` con texto, enlaces, etiquetas, ruta y fecha de modificación; puede ser nota de carpeta o nota
   del día.
 - **Adjunto**: imagen, PDF u otro archivo en `adjuntos/`; los diagramas son `.drawio.svg` con enlaces en sus formas.

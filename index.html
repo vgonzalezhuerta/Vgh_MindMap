@@ -225,7 +225,9 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   /* ---------- estado ---------- */
   // Nota: {ruta, txt (en pantalla), base (última versión conocida del disco), mod, crlf, sucio, borrada, links, tags}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
-  const VERSION = 'mindmap-v16'; // la misma que en sw.js
+  // Lo que otra app guarda en una carpeta «.adjuntos» (Casas, por ejemplo) no sale en la lista ni en los mapas, pero sus fotos sí se ven en las notas.
+  let ocultos = new Map(); const hAdj = r => adjuntos.get(r) || ocultos.get(r);
+  const VERSION = 'mindmap-v17'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -242,7 +244,8 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let diags = new Map(); // diagrama → {mod, links: [{tipo:'md', destino, crudo}]}: enlaces de sus formas a archivos de la carpeta
   let dirs = new Set(); // carpetas que existen en el disco, también las vacías
   let actual = null, vista = 'lista', modo = 'leer', sello = 0;
-  const PAPELERA = 'papelera', ADJUNTOS = 'adjuntos';
+  // Con punto delante, para que ninguna app la enseñe. La de antes, sin punto, sigue sin leerse.
+  const PAPELERA = '.papelera', ADJUNTOS = 'adjuntos', ADJ_OCULTOS = '.adjuntos', esPap = c => ['papelera', PAPELERA].includes(clave(c));
   const nombre = n => sinMd(base(n.ruta));
 
   /* ---------- Markdown: enlaces y etiquetas ---------- */
@@ -335,8 +338,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   function resuelveAdj(d, desde) {
     const q = destinoV(d, desde); if (!q.r) return null;
-    for (const r of q.ex ? [enV(q.v, une('', q.r))] : [enV(q.v, une(carpetaDe(sinV(desde.ruta)), q.r)), enV(q.v, une('', q.r))]) if (adjuntos.has(r)) return r;
-    return adjNombre.get(clave(q.v) + '\n' + clave(base(q.r))) || null;
+    for (const r of q.ex ? [enV(q.v, une('', q.r))] : [enV(q.v, une(carpetaDe(sinV(desde.ruta)), q.r)), enV(q.v, une('', q.r))]) if (hAdj(r)) return r;
+    return adjNombre.get(clave(q.v) + '\n' + clave(base(q.r))) || oculto(q, desde);
+  }
+  // Con el mismo nombre en varias carpetas, manda la más cercana por encima de la nota.
+  function oculto(q, desde) {
+    if (!ocultos.size) return null; const k = clave(base(q.r)), de = carpetaDe(desde.ruta) + '/'; let r = null, m = -1;
+    for (const o of ocultos.keys()) if (clave(base(o)) === k && raizV(o) === q.v) { const c = o.slice(0, o.indexOf(ADJ_OCULTOS + '/')), v = de.startsWith(c) ? c.length : -1; if (!r || v > m) { r = o; m = v; } }
+    return r;
   }
   const esAdjunto = l => EXT_ADJ.test(l.destino);
   const conArroba = (r, desde) => raizV(r) === raizV(desde.ruta) ? sinV(r) : `@${nomV(raizV(r))}/${sinV(r)}`;
@@ -478,19 +487,21 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     finally { eligiendo = false; }
   }
   async function recorre() { // rutas de la carpeta → handles
-    const md = [], adj = new Map(), cs = new Set();
+    const md = [], adj = new Map(), cs = new Set(), oc = new Map();
+    async function oculta(d, pre) { for await (const [n, h] of d.entries()) if (h.kind === 'directory') await oculta(h, pre + n + '/'); else if (EXT_ADJ.test(n)) oc.set(pre + n, h); }
     async function dir(d, pre, raiz) {
       const subs = [];
       for await (const [n, h] of d.entries()) {
-        if (n.startsWith('.') || (raiz && (clave(n) === PAPELERA || n === 'repaso.json' || (!pre && monteDe(n))))) continue;
+        if (n === ADJ_OCULTOS && h.kind === 'directory') { subs.push(oculta(h, pre + n + '/')); continue; }
+        if (n.startsWith('.') || (raiz && (esPap(n) || n === 'repaso.json' || (!pre && monteDe(n))))) continue;
         if (h.kind === 'directory') { cs.add(pre + n); subs.push(dir(h, pre + n + '/')); } else if (/\.md$/i.test(n)) md.push([pre + n, h]); else if (EXT_ADJ.test(n)) adj.set(pre + n, h);
       }
       await Promise.all(subs);
     }
     await dir(root, '', true);
     for (const m of montes) if (m.ok) try { await dir(m.h, `@${m.n}/`, true); cs.add('@' + m.n); } catch (e) { // sin ella, el resto sigue
-      m.ok = false; const suyo = r => r.startsWith(`@${m.n}/`); for (let i = md.length - 1; i >= 0; i--) if (suyo(md[i][0])) md.splice(i, 1); for (const r of adj.keys()) if (suyo(r)) adj.delete(r); for (const c of cs) if (suyo(c)) cs.delete(c); setStatus(`No se pudo leer la carpeta «@${m.n}»: ${e.message}`, true); }
-    return { md, adj, cs };
+      m.ok = false; const suyo = r => r.startsWith(`@${m.n}/`); for (let i = md.length - 1; i >= 0; i--) if (suyo(md[i][0])) md.splice(i, 1); for (const x of [adj, oc]) for (const r of x.keys()) if (suyo(r)) x.delete(r); for (const c of cs) if (suyo(c)) cs.delete(c); setStatus(`No se pudo leer la carpeta «@${m.n}»: ${e.message}`, true); }
+    return { md, adj, cs, oc };
   }
   const plano = t => t.replace(/\r\n?/g, '\n');
   // Primera lectura por partes: con la lista de archivos ya se ve la app (nombres, carpetas y enlaces salen bien desde el
@@ -511,8 +522,8 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if ($('#q').value.trim()) pintaLista(); if (vista !== 'global') pintaPanel(); else if ($('#filtros').hidden) pintaGlobal();
   }
   async function cargaPrimera(muestra) {
-    const t = turno, t0 = performance.now(), [{ md, adj, cs }, fechas] = await Promise.all([recorre(), recuerdaFechas()]); if (t !== turno) return;
-    const t1 = performance.now(), de = r => fechas[r] ?? Infinity; adjuntos = adj; dirs = cs;
+    const t = turno, t0 = performance.now(), [{ md, adj, cs, oc }, fechas] = await Promise.all([recorre(), recuerdaFechas()]); if (t !== turno) return;
+    const t1 = performance.now(), de = r => fechas[r] ?? Infinity; adjuntos = adj; ocultos = oc; dirs = cs;
     for (const [ruta, h] of md) notas.set(ruta, { ruta, txt: '', base: '', mod: 0, crlf: false, sucio: false, falta: true, h, links: [], tags: [] });
     const l = [...notas.values()].sort((a, b) => de(b.ruta) - de(a.ruta) || 0), total = l.length, fallos = []; let i = 0, hechas = 0, ult = performance.now();
     indexa(); muestra(); setSync(`Leyendo 0 de ${total}…`);
@@ -532,7 +543,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const avisaFallos = f => setStatus(`No se pudieron leer ${f.length} notas: ${f.slice(0, 3).join(', ')}${f.length > 3 ? '…' : ''}`, true);
   // Las lecturas siguientes: solo los archivos cuya fecha ha cambiado.
   async function carga() {
-    const antes = new Set(notas.values()), { md, adj, cs } = await recorre(); let cambios = 0, i = 0, hechas = 0; const fallos = [];
+    const antes = new Set(notas.values()), { md, adj, cs, oc } = await recorre(); let cambios = 0, i = 0, hechas = 0; const fallos = [];
     const vistas = new Set();
     async function obrero() {
       while (i < md.length) {
@@ -551,6 +562,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     await Promise.all(Array.from({ length: 8 }, obrero));
     for (const n of antes) if (!vistas.has(n.ruta) && !n.sucio && n.mod) { notas.delete(n.ruta); n.borrada = true; cambios++; if (n === actual) actual = null; }
     if (adj.size !== adjuntos.size || [...adj.keys()].some(k => !adjuntos.has(k))) cambios++;
+    if (oc.size !== ocultos.size || [...oc.keys()].some(k => !ocultos.has(k))) cambios++; ocultos = oc;
     if (cs.size !== dirs.size || [...cs].some(c => !dirs.has(c))) cambios++; dirs = cs;
     adjuntos = adj; cambios += await leeDiagramas(); indexa();
     if (fallos.length) avisaFallos(fallos); if (cambios) guardaFechas();
@@ -558,7 +570,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   let ultimaLectura = 0;
   async function abre(h, pedir) {
-    const t = ++turno; root = h; porGuardar.clear(); notas = new Map(); adjuntos = new Map(); diags = new Map(); dirs = new Set(); mudadas.clear(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
+    const t = ++turno; root = h; porGuardar.clear(); notas = new Map(); adjuntos = new Map(); ocultos = new Map(); diags = new Map(); dirs = new Set(); mudadas.clear(); filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
     gGlobal.olvida(); gLocal.olvida();
     setSync('Leyendo…'); setStatus('');
     montes = await recuerdaMontes(); for (const m of montes) m.ok = await permiso(m.h, pedir).catch(() => false); if (t !== turno) return;
@@ -567,7 +579,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       $('#titulo').textContent = document.title = root.name;
       const st = history.state && history.state.mm ? history.state : { vista: 'lista', ruta: ls('ultima') };
       pos = st.v === root.name && st.pos || 0; tope = Math.max(pos, +(sesion() || 0)); if (!pos) tope = st.v === root.name ? tope : 0;
-      aplica(st); history.replaceState(estado(), ''); pintaIr();
+      aplica(st); history.replaceState(estado(), ''); pintaIr(); abreDeFuera();
     };
     const c = cargando = enCola(() => t === turno && cargaPrimera(muestra));
     try { await c; } catch (e) { if (t !== turno) return; if (!vista1) root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; } finally { if (cargando === c) cargando = null; }
@@ -629,7 +641,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       else if (p.length > 1 && clave(p[0].slice(1)) === clave(nomPrinc())) p.shift();
       else if (p.length > 1 && !carpetas().some(c => clave(c) === clave(p[0]))) throw new Error(`No hay ninguna carpeta «${p[0]}» en la app. Añádela en ⚙.`);
     }
-    if (p.length > (monteDe(p[0]) ? 2 : 1) && clave(p[monteDe(p[0]) ? 1 : 0]) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.');
+    if (p.length > (monteDe(p[0]) ? 2 : 1) && esPap(p[monteDe(p[0]) ? 1 : 0])) throw new Error('«papelera» está reservada para las notas borradas.');
     // Si la carpeta ya existe con otras mayúsculas, se usa la que hay.
     const dir = p.slice(0, -1).join('/'), igual = dir && carpetas().find(c => clave(c) === clave(dir));
     return (dir ? (igual || dir) + '/' : '') + p[p.length - 1] + '.md';
@@ -685,7 +697,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (entre) entre();
     for (const n of [...notas.values()]) if (a.has(n.ruta)) { notas.delete(n.ruta); n.ruta = a.get(n.ruta); }
     diags = new Map([...diags].map(([r, d]) => [a.get(r) || r, d])); notas = new Map(previo.map(([x]) => [x.ruta, x]));
-    adjuntos = new Map([...adjuntos].map(([r, h]) => [a.get(r) || r, h])); for (const r of a.keys()) urls.delete(r);
+    adjuntos = new Map([...adjuntos].map(([r, h]) => [a.get(r) || r, h])); ocultos = new Map([...ocultos].map(([r, h]) => [a.get(r) || r, h])); for (const r of a.keys()) urls.delete(r);
     indexa(); const tocadas = [];
     for (const [x, dest] of previo) {
       let s = x.txt, hay = false;
@@ -748,14 +760,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     return enCola(async () => {
       if (de === a) return 0; const mayus = clave(de) === clave(a);
       if (clave(a).startsWith(clave(de) + '/')) throw new Error('No se puede meter una carpeta dentro de sí misma.');
-      if (clave(sinV(a)) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.');
+      if (esPap(sinV(a))) throw new Error('«papelera» está reservada para las notas borradas.');
       if (!mayus && (await hayCarpeta(a) || carpetas().some(c => clave(c) === clave(a)))) throw new Error('Ya hay una carpeta con ese nombre.');
       for (const n of [...notas.values()]) await escribeNota(n);
       await carga(); let l;
       if (mayus) { const tmp = `${papDe(de)}/${base(de)} (${marcaHora()})`; await copiaCarpeta(de, tmp); await borraCarpeta(de); l = await copiaCarpeta(tmp, a); await borraCarpeta(tmp); }
       else try { l = await copiaCarpeta(de, a); } catch (e) { try { await borraCarpeta(a); } catch (_) { } throw new Error('No se pudo mover: ' + e.message + '. La carpeta original sigue intacta.'); }
       const m = new Map(l.map(([x]) => [de + '/' + x, a + '/' + x]));
-      for (const [x, h, g] of l) { const n = notas.get(de + '/' + x); if (n) n.mod = g.lastModified; if (adjuntos.has(de + '/' + x)) adjuntos.set(de + '/' + x, h); }
+      for (const [x, h, g] of l) { const n = notas.get(de + '/' + x); if (n) n.mod = g.lastModified; for (const z of [adjuntos, ocultos]) if (z.has(de + '/' + x)) z.set(de + '/' + x, h); }
       const otro = c => c === de || c.startsWith(de + '/') ? a + c.slice(de.length) : c;
       dirs = new Set([...dirs].map(otro).concat(conPadres(a))); if (!esArch(a) && !esArch(de)) { const fi = leeFiltros(); fi.fuera = fi.fuera.map(otro); guardaFiltros(); if (carpetaDiario()) ls(claveDiario(), otro(carpetaDiario())); }
       const k = traslada(m); if (!mayus) try { await borraCarpeta(de); } catch (e) { setStatus(`Carpeta copiada con el nombre nuevo, pero no se pudo borrar «${de}»: ${e.message}. Bórrala a mano.`, true); }
@@ -890,7 +902,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (cargando) return trasCarga(() => pideBorrarCarpeta(c)); // para contar bien los enlaces
     const dentro = r => r.startsWith(c + '/'), nn = [...notas.keys()].filter(dentro).length, na = [...adjuntos.keys()].filter(dentro).length, cuantos = (k, u, v) => `${k} ${k === 1 ? u : v}`;
     const fuera = [...notas.values()].filter(x => !dentro(x.ruta) && x.links.some(l => { const d = resuelve(l, x), r = d ? d.ruta : esAdjunto(l) ? resuelveAdj(l.destino, x) : null; return r && dentro(r); })).length;
-    const d = dialogo(`<h2>¿Borrar la carpeta «${esc(c)}»?</h2><p>${nn || na ? `Se moverá entera a <code>papelera</code>, con ${[nn && cuantos(nn, 'nota', 'notas'), na && cuantos(na, 'adjunto', 'adjuntos')].filter(Boolean).join(' y ')}.` : 'Está vacía.'}</p>${fuera ? `<p>${fuera === 1 ? '1 nota de fuera enlaza' : fuera + ' notas de fuera enlazan'} con su contenido; esos enlaces quedarán sin destino.</p>` : ''}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
+    const d = dialogo(`<h2>¿Borrar la carpeta «${esc(c)}»?</h2><p>${nn || na ? `Se moverá entera a <code>.papelera</code>, con ${[nn && cuantos(nn, 'nota', 'notas'), na && cuantos(na, 'adjunto', 'adjuntos')].filter(Boolean).join(' y ')}.` : 'Está vacía.'}</p>${fuera ? `<p>${fuera === 1 ? '1 nota de fuera enlaza' : fuera + ' notas de fuera enlazan'} con su contenido; esos enlaces quedarán sin destino.</p>` : ''}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
     d.alEnviar(async () => { const h = actual; await borraCarpetaEntera(c); if (h && !actual) ve({ vista: vista === 'global' ? 'global' : 'lista', ruta: null }, true); else pinta(true); if (!hayError()) flash(nn || na ? 'Carpeta movida a la papelera.' : 'Carpeta borrada.'); });
   }
   function ponEtiquetas(n, l) { const t = conEtiquetas(n.txt, l); if (t === n.txt) return; cambia(n, t); if (n === actual) ponTexto(); pinta(true); }
@@ -915,7 +927,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function pideCarpeta(v) {
     const d = dialogo(`<h2>Nueva carpeta</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(v || '')}" autocomplete="off"><span class="hint">Para crearla dentro de otra: Otra/Nombre</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Crear</button></div>`);
     const i = d.querySelector('#d-r'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
-    d.alEnviar(async () => { if (/\/\s*$/.test(i.value)) throw new Error('Escribe un nombre.'); const c = sinMd(rutaValida(i.value)); if (clave(sinV(c)) === PAPELERA) throw new Error('«papelera» está reservada para las notas borradas.'); if (carpetas().some(x => clave(x) === clave(c))) throw new Error('Ya hay una carpeta con ese nombre.'); const nuevas = conPadres(c).filter(x => !carpetas().some(y => clave(y) === clave(x))); await enCola(() => carpeta(c, true)); conPadres(c).forEach(x => dirs.add(x)); nuevas.filter(x => !esArch(x) && !notaDeCar(x)).forEach(creaNotaCar); pinta(true); });
+    d.alEnviar(async () => { if (/\/\s*$/.test(i.value)) throw new Error('Escribe un nombre.'); const c = sinMd(rutaValida(i.value)); if (esPap(sinV(c))) throw new Error('«papelera» está reservada para las notas borradas.'); if (carpetas().some(x => clave(x) === clave(c))) throw new Error('Ya hay una carpeta con ese nombre.'); const nuevas = conPadres(c).filter(x => !carpetas().some(y => clave(y) === clave(x))); await enCola(() => carpeta(c, true)); conPadres(c).forEach(x => dirs.add(x)); nuevas.filter(x => !esArch(x) && !notaDeCar(x)).forEach(creaNotaCar); pinta(true); });
   }
 
   /* ---------- mover ---------- */
@@ -1011,13 +1023,13 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function pideBorrar(n) {
     if (cargando) return trasCarga(() => pideBorrar(n)); // para contar bien los enlaces
     const k = entrantes(n).length;
-    const d = dialogo(`<h2>¿Borrar «${esc(nombre(n))}»?</h2><p>${esDeCar(n.ruta) ? 'Es la nota de la carpeta: solo se borra ella, no lo que hay dentro. ' : ''}Se moverá a la carpeta <code>papelera</code>.${k ? ` La enlazan ${k} ${k === 1 ? 'nota' : 'notas'}; esos enlaces quedarán como «sin crear».` : ''}</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
+    const d = dialogo(`<h2>¿Borrar «${esc(nombre(n))}»?</h2><p>${esDeCar(n.ruta) ? 'Es la nota de la carpeta: solo se borra ella, no lo que hay dentro. ' : ''}Se moverá a la carpeta <code>.papelera</code>.${k ? ` La enlazan ${k} ${k === 1 ? 'nota' : 'notas'}; esos enlaces quedarán como «sin crear».` : ''}</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
     d.alEnviar(async () => { const era = n === actual; await borra(n); if (era) ve({ vista: 'lista', ruta: null }, true); else pinta(true); });
   }
   const seg = x => (x / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' s';
   $('#ajustes').onclick = () => {
-    const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${activas()} notas${montes.length ? ' entre todas las carpetas' : ''}${activas() < notas.size ? ` (y ${notas.size - activas()} archivadas)` : ''} y ${g.aristas.filter(a => a.tipo !== 'tag' && a.tipo !== 'car').length} relaciones. Las notas borradas están en <code>papelera/</code>.${tiempos ? ` Al abrir: ${seg(tiempos.lista)} en ver qué archivos hay y ${seg(tiempos.texto)} en leer ${tiempos.n} notas.` : ''}</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<h3 style="margin:14px 0 4px">Carpetas</h3><div class="fd"><span class="it">@${esc(nomPrinc())}<small>principal · ${esc(root.name)}</small></span><button type="button" data-sn="">Cambiar nombre</button></div>${montes.map((m, i) => `<div class="fd"><span class="it">@${esc(m.n)}<small>${esc(m.h.name)}${m.ok ? '' : ' · sin abrir'}</small></span><button type="button" data-sn="${i}">⋯</button></div>`).join('')}<div class="fila" style="justify-content:flex-start;margin:6px 0 14px"><button type="button" class="btn" id="s-a">Añadir carpeta</button></div><div class="field"><label for="s-d">Carpeta de las notas del día</label><input id="s-d" value="${esc(carpetaDiario())}" list="s-dc" autocomplete="off"><datalist id="s-dc">${carpetas().filter(c => !esArch(c)).map(c => `<option value="${esc(c)}">`).join('')}</datalist><span class="hint">Vacío: en la carpeta principal. Se crea sola con la primera nota.</span></div><div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar la principal</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
-    d.querySelector('#s-d').onchange = e => { try { const v = e.target.value.trim().replace(/^\/+|\/+$/g, ''), c = v ? sinMd(rutaValida(v)) : ''; if (clave(sinV(c)).split('/')[0] === PAPELERA) throw new Error('«papelera» está reservada para lo borrado.'); ls(claveDiario(), c); e.target.value = c; flash('Carpeta del diario guardada.'); } catch (er) { e.target.value = carpetaDiario(); setStatus(er.message, true); } };
+    const g = grafoTodo(), d = dialogo(`<h2>Ajustes</h2><p>Carpeta <b>${esc(root.name)}</b>: ${activas()} notas${montes.length ? ' entre todas las carpetas' : ''}${activas() < notas.size ? ` (y ${notas.size - activas()} archivadas)` : ''} y ${g.aristas.filter(a => a.tipo !== 'tag' && a.tipo !== 'car').length} relaciones. Las notas borradas están en <code>.papelera/</code>.${tiempos ? ` Al abrir: ${seg(tiempos.lista)} en ver qué archivos hay y ${seg(tiempos.texto)} en leer ${tiempos.n} notas.` : ''}</p><p><b>Privacidad.</b> La app no envía tus notas a ningún sitio: tiene bloqueadas las conexiones a cualquier servidor. Solo saldrían si esta carpeta la sincroniza otro programa (Drive, OneDrive, iCloud, Dropbox…); elige una que no lo esté.</p>${instalada() ? '' : '<p><b>Instalar.</b> Pulsa «Instalar» arriba; si no aparece, en el menú ⋮ del navegador: «Instalar aplicación» o «Añadir a pantalla de inicio».</p>'}<h3 style="margin:14px 0 4px">Carpetas</h3><div class="fd"><span class="it">@${esc(nomPrinc())}<small>principal · ${esc(root.name)}</small></span><button type="button" data-sn="">Cambiar nombre</button></div>${montes.map((m, i) => `<div class="fd"><span class="it">@${esc(m.n)}<small>${esc(m.h.name)}${m.ok ? '' : ' · sin abrir'}</small></span><button type="button" data-sn="${i}">⋯</button></div>`).join('')}<div class="fila" style="justify-content:flex-start;margin:6px 0 14px"><button type="button" class="btn" id="s-a">Añadir carpeta</button></div><div class="field"><label for="s-d">Carpeta de las notas del día</label><input id="s-d" value="${esc(carpetaDiario())}" list="s-dc" autocomplete="off"><datalist id="s-dc">${carpetas().filter(c => !esArch(c)).map(c => `<option value="${esc(c)}">`).join('')}</datalist><span class="hint">Vacío: en la carpeta principal. Se crea sola con la primera nota.</span></div><div class="fila" style="justify-content:flex-start"><button type="button" class="btn" id="s-r">Releer carpeta</button><button type="button" class="btn" id="s-c">Cambiar la principal</button><button type="button" class="btn" data-no>Cerrar</button></div>`);
+    d.querySelector('#s-d').onchange = e => { try { const v = e.target.value.trim().replace(/^\/+|\/+$/g, ''), c = v ? sinMd(rutaValida(v)) : ''; if (esPap(sinV(c).split('/')[0])) throw new Error('«papelera» está reservada para lo borrado.'); ls(claveDiario(), c); e.target.value = c; flash('Carpeta del diario guardada.'); } catch (er) { e.target.value = carpetaDiario(); setStatus(er.message, true); } };
     d.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => { d.close(); b.dataset.sn === '' ? pideNombre(null) : menuMonte(montes[+b.dataset.sn]); }); d.querySelector('#s-a').onclick = () => { d.close(); anadeCarpeta(); };
     d.alEnviar(() => { }); d.querySelector('#s-r').onclick = () => { d.close(); relee(true); }; d.querySelector('#s-c').onclick = () => { d.close(); pickRoot(); };
   };
@@ -1335,13 +1347,13 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   // Chromium deja vacío el tipo de los archivos con tildes en el nombre, y sin tipo un SVG no se pinta.
   const tipoDe = r => { const x = r.slice(r.lastIndexOf('.') + 1).toLowerCase(); return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', bmp: 'image/bmp', pdf: 'application/pdf', mp3: 'audio/mpeg', mp4: 'video/mp4', webm: 'video/webm', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', txt: 'text/plain', csv: 'text/plain', json: 'application/json' }[x] || ''; };
   // La fecha del archivo va con la dirección: si la imagen o el diagrama cambian, se vuelve a leer.
-  async function urlAdj(r) { const f = await adjuntos.get(r).getFile(), u = urls.get(r); if (u && u.mod === f.lastModified) return u.url; if (u) URL.revokeObjectURL(u.url); const url = URL.createObjectURL(f.type ? f : new Blob([f], { type: tipoDe(r) })); urls.set(r, { url, mod: f.lastModified }); return url; }
+  async function urlAdj(r) { const f = await hAdj(r).getFile(), u = urls.get(r); if (u && u.mod === f.lastModified) return u.url; if (u) URL.revokeObjectURL(u.url); const url = URL.createObjectURL(f.type ? f : new Blob([f], { type: tipoDe(r) })); urls.set(r, { url, mod: f.lastModified }); return url; }
   function ponImagenes(l) { l.querySelectorAll('img[data-adj]').forEach(async i => { try { i.src = await urlAdj(i.dataset.adj); if ('diag' in i.dataset) zonasDiag(i).catch(() => { }); } catch (e) { i.replaceWith(`[no se pudo leer ${i.dataset.adj}]`); } }); }
   // La imagen no deja pulsar lo de dentro. Se copia solo la geometría del SVG (nada de estilos, textos ricos ni direcciones),
   // se mide dónde cae cada forma con enlace y se pone encima un botón.
   const GEO = new Set(['svg', 'g', 'a', 'switch', 'rect', 'path', 'ellipse', 'circle', 'line', 'polygon', 'polyline', 'image', 'text']), GEOA = ['x', 'y', 'width', 'height', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2', 'points', 'transform', 'viewBox', 'font-size', 'text-anchor', 'stroke-width'];
   async function zonasDiag(img) {
-    const r = img.dataset.adj; if (!/\.svg$/i.test(r)) return; const t = await (await adjuntos.get(r).getFile()).text(); if (!t.includes('xlink:href=')) return;
+    const r = img.dataset.adj; if (!/\.svg$/i.test(r)) return; const t = await (await hAdj(r).getFile()).text(); if (!t.includes('xlink:href=')) return;
     const raiz = new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, NS = 'http://www.w3.org/2000/svg', z = [];
     const copia = (n, dentro) => {
       const k = n.localName; if (!GEO.has(k)) return null; const e = document.createElementNS(NS, k === 'a' || k === 'switch' ? 'g' : k); for (const a of GEOA) if (n.hasAttribute(a)) e.setAttribute(a, n.getAttribute(a));
@@ -1359,6 +1371,17 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       img.parentNode.append(e);
     }
   }
+  function vaA(ancla) { const k = clave(ancla.split('#').pop().trim()); if (k) { const h = [...document.querySelectorAll('#leer [data-h]')].find(x => x.dataset.h === k || x.dataset.h.replace(/\s+/g, '-') === k); if (h) h.scrollIntoView(); } }
+  // Otra app abre una nota con «#abre=Nota#Sección». Va tras la almohadilla a propósito: esa parte de la dirección no se envía al servidor.
+  async function abreDeFuera(yaAbierta) {
+    const m = /^#abre=(.+)$/.exec(location.hash); if (!m) return; const d = decod(m[1]), i = d.indexOf('#'), destino = (i < 0 ? d : d.slice(0, i)).trim(), limpia = () => history.replaceState(history.state, '', location.pathname + location.search);
+    let n = null; for (const v of ['', ...montes.filter(x => x.ok).map(x => `@${x.n}/`)]) if (destino && (n = resuelve({ tipo: 'wiki', destino: v + destino }, { ruta: '' }))) break;
+    if (!n) { limpia(); return setStatus(`No encuentro «${destino}» en esta carpeta.`, true); }
+    if (yaAbierta) { tope = ++pos; ve({ vista: 'nota', ruta: n.ruta }, true); limpia(); } else { limpia(); ve({ vista: 'nota', ruta: n.ruta }); }
+    if (n.falta) await leeYa(n); const baja = () => { if (i >= 0 && n === actual && vista === 'nota') vaA(d.slice(i + 1)); }; baja();
+    if (cargando) { await cargando.catch(() => { }); setTimeout(baja); } // al acabar de leer se repinta la nota y vuelve arriba
+  }
+  addEventListener('hashchange', () => { if (root && !$('#app').hidden) abreDeFuera(true); });
   async function clicLectura(e) {
     if (e.target.closest('.zona-d')) return;
     const g = e.target.closest('[data-diag]'); if (g) return editaDiagrama(g.dataset.adj);
@@ -1367,7 +1390,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const l = { tipo: a.dataset.tipo, destino: a.dataset.d }, n = l.destino ? resuelve(l, actual) : actual;
     if (!n) return pideNueva(rutaFantasma(l, actual));
     if (n !== actual) ve({ vista: 'nota', ruta: n.ruta });
-    const k = clave(a.dataset.a.split('#').pop().trim()); if (k) { const h = [...document.querySelectorAll('#leer [data-h]')].find(x => x.dataset.h === k || x.dataset.h.replace(/\s+/g, '-') === k); if (h) h.scrollIntoView(); }
+    vaA(a.dataset.a);
   }
 
   /* ---------- editor ---------- */
@@ -1523,7 +1546,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function pideBorrarAdj(r) {
     if (cargando) return trasCarga(() => pideBorrarAdj(r));
     const u = usos(r), l = u.slice(0, 5).map(x => `«${esc(nombre(x))}»`).join(', ') + (u.length > 5 ? '…' : '');
-    const d = dialogo(`<h2>¿Borrar «${esc(nomAdj(r))}»?</h2><p>Se moverá a la carpeta <code>papelera</code>.</p>${u.length ? `<p>Lo ${u.length === 1 ? 'usa 1 nota' : `usan ${u.length} notas`}: ${l}.</p><label class="check"><input type="checkbox" id="d-q" checked> Quitarlo también de ${u.length === 1 ? 'esa nota' : 'esas notas'}</label>` : '<p>No lo usa ninguna nota.</p>'}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
+    const d = dialogo(`<h2>¿Borrar «${esc(nomAdj(r))}»?</h2><p>Se moverá a la carpeta <code>.papelera</code>.</p>${u.length ? `<p>Lo ${u.length === 1 ? 'usa 1 nota' : `usan ${u.length} notas`}: ${l}.</p><label class="check"><input type="checkbox" id="d-q" checked> Quitarlo también de ${u.length === 1 ? 'esa nota' : 'esas notas'}</label>` : '<p>No lo usa ninguna nota.</p>'}<div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn danger">Borrar</button></div>`);
     d.alEnviar(async () => { const q = d.querySelector('#d-q'); await borraAdj(r, !!q && q.checked); pinta(true); if (!hayError()) flash('Movido a la papelera.'); });
   }
   function xmlDe(t) { // texto del archivo → XML del diagrama
@@ -1532,7 +1555,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   async function editaDiagrama(ruta, libs, alCrear) {
     if ($('#dg')) return; let xml = '', mod = 0;
-    if (!alCrear) try { const f = await adjuntos.get(ruta).getFile(); xml = xmlDe(await f.text()); mod = f.lastModified; } catch (e) { return setStatus(`No se pudo abrir «${nomDiag(ruta)}»: ${e.message}`, true); }
+    if (!alCrear) try { const f = await hAdj(ruta).getFile(); xml = xmlDe(await f.text()); mod = f.lastModified; } catch (e) { return setStatus(`No se pudo abrir «${nomDiag(ruta)}»: ${e.message}`, true); }
     const d = document.createElement('dialog'); d.id = 'dg'; d.setAttribute('aria-label', 'Editor de diagramas');
     d.innerHTML = `<div class="barra"><div class="tit">${esc(nomDiag(ruta))}</div><button class="btn" id="dg-en" title="Enlazar la forma seleccionada con una nota o archivo" disabled>🔗 Enlazar</button><button class="btn" id="dg-no">Cerrar</button><button class="btn primary" id="dg-si" disabled>Guardar</button></div><div class="error" id="dg-e" role="alert" style="margin:0;padding:0 12px" hidden></div><div class="zona"><iframe title="Editor draw.io" sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-forms"></iframe><div class="cargando">Abriendo el editor… La primera vez puede tardar.</div></div>`;
     document.body.append(d); d.showModal();
