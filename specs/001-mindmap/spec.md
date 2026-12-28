@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13 y 19–24 implementadas (versión `mindmap-v20`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13 y 19–25 implementadas (versión `mindmap-v21`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -435,8 +435,29 @@ enlace lleva a la sección de la nota a la que llevaba.
 
 ---
 
+### User Story 25 - Mover una sección a otra nota (Priority: P1) ✅
+
+Agrupo temas en archivos (por ejemplo, personas por familias) y quiero pasar una sección de un archivo a otro sin rehacer sus enlaces.
+
+**Independent Test**: Con dos notas inventadas con secciones que se enlazan, mover una, comprobar que cada enlace lleva a su nuevo sitio, deshacer
+y comprobar que los archivos quedan idénticos.
+
+**Acceptance Scenarios**:
+
+1. **Given** ⋯ de una sección → «Mover a otra nota», **When** elijo una nota, **Then** la sección se añade a su final con sus subtítulos, ajustados
+   al nivel de las secciones de esa nota.
+2. **Given** escribo un nombre que no existe, **Then** se crea la nota con la sección dentro; si es el nombre de la propia sección, esta pasa a ser la
+   nota entera y sus encabezados suben un nivel. Antes de mover, el diálogo dice qué va a pasar.
+3. **Given** enlaces a la sección o a sus subtítulos, también desde diagramas, **Then** llevan al nuevo sitio; los que hay dentro de ella siguen valiendo.
+4. **Given** acabo de mover, **When** pulso «Deshacer», **Then** todas las notas vuelven a estar como antes.
+5. **Given** escribo `[[Nota#`, **Then** se sugieren también los subtítulos (`###`), diciendo en qué sección están.
+
+---
+
 ### Edge Cases
 
+- Mover una sección: si en el destino ya hay otra con ese nombre, no se mueve y se explica. Las notas al pie que usa van con ella. Si falla el
+  guardado a medias, la sección queda repetida, nunca perdida.
 - Al convertir una carpeta: el título 1 de una nota se quita si es igual a su nombre y, si no, queda en negrita; con varios títulos 1, bajan dos
   niveles. Lo que pasaría del nivel 6 se queda en el 6, y se avisa antes. Las etiquetas de la cabecera pasan a su sección como `#etiqueta` y las demás
   propiedades a un bloque de código. Dos secciones hermanas con el mismo nombre: la segunda lleva un «2».
@@ -507,6 +528,8 @@ enlace lleva a la sección de la nota a la que llevaba.
   panel y los mapas. Editar una sección MUST NOT cambiar el resto del archivo. Las secciones MUST salir de los encabezados, sin metadatos.
 - **FR-052**: Los usuarios MUST poder convertir una carpeta en un documento con una sección por nota, bajando sus encabezados. Los enlaces MUST seguir
   llevando al mismo contenido y las notas originales MUST NOT quitarse hasta haber guardado su copia en `.papelera/` y el documento.
+- **FR-053**: Los usuarios MUST poder mover una sección a otra nota, existente o nueva, con sus enlaces corregidos y opción de deshacer. La app MUST
+  guardar el destino antes de quitarla del origen.
 - **FR-049**: La app MUST abrir la nota y sección indicadas en `#abre=`. El nombre MUST ir solo en esa parte de la dirección, que el
   navegador no envía al servidor.
 
