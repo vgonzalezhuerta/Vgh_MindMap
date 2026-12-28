@@ -22,9 +22,13 @@ que se guardan en ese navegador, y con «Guardar .md» las descargas. No tiene m
 
 ### Privacidad
 
-La app no envía nada: su política de seguridad (`Content-Security-Policy`) hace que el navegador bloquee cualquier
+La app no envía nada por su cuenta: su política de seguridad (`Content-Security-Policy`) hace que el navegador bloquee cualquier
 conexión a servidores, también las imágenes de internet, que se muestran como enlace. De GitHub solo se descarga la
 propia app. Desactiva además el corrector y la traducción del navegador sobre tus notas.
+
+La única salida es la que tú pides: **Enviar a Claude** enseña el texto exacto y lo pasa a la app que elijas, o al portapapeles. Desde ahí lo
+trata Claude, no MindMap. Lo que compartas con MindMap se queda en el navegador hasta que lo aceptes. Si borras los datos del navegador, abre
+la app una vez antes de volver a compartir con ella: hasta entonces, lo compartido iría al servidor donde está publicada.
 
 Lo que la app no puede evitar es que **otro programa** sincronice la carpeta. Elige una que no esté dentro de Drive,
 OneDrive, iCloud o Dropbox; en Windows y Mac, «Documentos» y «Escritorio» a menudo lo están. A cambio, sin nube no hay
@@ -43,6 +47,9 @@ copia: haz tú copias de la carpeta.
 - **Convertir una carpeta en un documento** (⋯ de la carpeta): cada nota pasa a ser una sección `##` con su nombre y sus encabezados bajan un
   nivel; las subcarpetas son secciones que contienen las suyas. Los enlaces se corrigen y las notas originales quedan en `.papelera/`.
 - **Etiquetas**: `#etiqueta` en el texto o `tags:` en la cabecera. Buscar `#etiqueta` lista sus notas.
+- **Trabajar una nota con Claude**: ⋯ de la nota → «Enviar a Claude» (convertir en receta, adaptar a la Monsieur Cuisine, mejorar u otra cosa). Para
+  traerla de vuelta, comparte con MindMap el `.md` o el texto, o usa **+** → «Traer de Claude». Verás la nota y sus cambios antes de aceptar; la
+  versión anterior va a `.papelera/`. Para salir en el menú de compartir, la app tiene que estar instalada.
 - **Botones de formato** al editar: encabezados, negrita, cursiva, listas, tareas, tablas, citas, código, enlaces y
   deshacer. Las imágenes que insertes o pegues se copian en `adjuntos/`.
 - **Enlaces a otras apps**: el botón **🔗 Enlace** (Ctrl+K) compone el enlace por ti: página web, mapa, teléfono, WhatsApp,

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13 y 19–25 implementadas (versión `mindmap-v21`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13 y 19–26 implementadas (versión `mindmap-v22`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -19,7 +19,8 @@ contenido de las notas a ninguna nube."
 
 Una app personal al estilo de Obsidian: conceptos documentados en archivos Markdown, enlazados entre sí y vistos como
 un **mapa de bolas**, uno por nota y otro global. Las notas viven en una carpeta del dispositivo del usuario, son
-archivos normales compatibles con Obsidian y **nunca salen del dispositivo**.
+archivos normales compatibles con Obsidian y **la app nunca las envía por su cuenta**: solo sale la que el usuario
+elige, tras ver el texto.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -454,7 +455,34 @@ y comprobar que los archivos quedan idénticos.
 
 ---
 
+### User Story 26 - Trabajar una nota con Claude y traerla de vuelta (Priority: P1) ✅
+
+Envío una nota (por ejemplo, una receta) a Claude, la trabajo allí y la devuelvo a MindMap. Antes de aceptarla veo la nota que llega y qué cambia.
+
+**Independent Test**: Enviar una nota inventada, compartir con MindMap un `.md` con una línea cambiada, ver la diferencia, comprobar que el archivo
+no cambia hasta aceptar y que «Deshacer» lo deja idéntico. Con el servidor vigilado, comprobar que lo compartido no le llega.
+
+**Acceptance Scenarios**:
+
+1. **Given** ⋯ de una nota → «Enviar a Claude», **When** elijo qué quiero, **Then** veo el texto exacto que va a salir (petición y nota) y solo sale al
+   pulsar «Compartir…» o «Copiar».
+2. **Given** la respuesta de Claude, **When** comparto con MindMap el archivo `.md` descargado o el texto, o uso + → «Traer de Claude» para pegarlo o
+   elegir el archivo, **Then** se abre la revisión sin guardar nada.
+3. **Given** la revisión, **Then** veo los cambios por líneas, la nota con formato y su texto, que puedo corregir, y elijo dónde guardarla. Se propone la
+   nota con el mismo nombre o título; si no hay, una nueva, y puedo pasar a la última que envié.
+4. **Given** acepto cambios sobre una nota, **Then** su versión anterior queda en `.papelera/` y puedo deshacer.
+5. **Given** pulso «Más tarde», **Then** lo compartido sigue pendiente en + → «Revisar lo recibido»; con «Descartar» se borra sin guardar nada.
+
+---
+
 ### Edge Cases
+
+- Respuesta con texto alrededor: se toma solo el bloque `markdown`; de un archivo se toma todo. Un enlace suelto no se puede abrir: se explica.
+- Lo compartido no es texto UTF-8, o pasa de 5 MB: se avisa y no se guarda. Varios archivos: se revisan de uno en uno.
+- Llega una nota y la carpeta no está abierta: se avisa y se revisa al abrirla. En el modo básico se ve entera y se guarda como borrador.
+- La nota cambia mientras se revisa: no se acepta y se enseñan los cambios de nuevo.
+- Se borran los datos del navegador con la app aún instalada: no hay nada que atienda «Compartir» y el envío iría al servidor donde se publica la app.
+  Hay que abrir la app una vez antes de volver a compartir; el README lo advierte.
 
 - Mover una sección: si en el destino ya hay otra con ese nombre, no se mueve y se explica. Las notas al pie que usa van con ella. Si falla el
   guardado a medias, la sección queda repetida, nunca perdida.
@@ -488,8 +516,8 @@ y comprobar que los archivos quedan idénticos.
 
 **Privacidad y datos (no negociable)**
 
-- **FR-001**: El contenido de las notas, adjuntos, resúmenes y preguntas MUST quedarse en el dispositivo; la app MUST
-  NOT enviarlo a ningún servidor, nube ni servicio, ni parcial ni anonimizado.
+- **FR-001**: La app MUST NOT enviar por su cuenta el contenido de las notas, adjuntos, resúmenes ni preguntas a ningún servidor, nube ni
+  servicio, ni parcial ni anonimizado. Solo sale la nota que el usuario elige, tras ver el texto exacto y confirmarlo (FR-054).
 - **FR-002**: El navegador MUST bloquear en todo momento toda conexión saliente de la app, también imágenes externas,
   sin ninguna excepción: tampoco para el modelo de IA (FR-031). La política de seguridad que lo impone MUST NOT
   relajarse.
@@ -530,6 +558,12 @@ y comprobar que los archivos quedan idénticos.
   llevando al mismo contenido y las notas originales MUST NOT quitarse hasta haber guardado su copia en `.papelera/` y el documento.
 - **FR-053**: Los usuarios MUST poder mover una sección a otra nota, existente o nueva, con sus enlaces corregidos y opción de deshacer. La app MUST
   guardar el destino antes de quitarla del origen.
+- **FR-054**: Los usuarios MUST poder enviar una nota a Claude con el menú de compartir del sistema o copiándola, viendo antes todo el texto que sale.
+  La app MUST NOT conectarse a Claude ni guardar claves: FR-002 sigue intacto.
+- **FR-055**: La app instalada MUST aparecer en el menú de compartir para texto y archivos `.md`, y admitir también pegar o elegir el archivo. Lo
+  recibido MUST quedarse en el navegador, sin llegar al servidor, hasta aceptarlo o descartarlo.
+- **FR-056**: Nada recibido MUST guardarse en la carpeta sin que el usuario haya podido ver la nota y sus cambios y los acepte. Al aceptar sobre una
+  nota existente, la versión anterior MUST copiarse antes a `.papelera/`.
 - **FR-049**: La app MUST abrir la nota y sección indicadas en `#abre=`. El nombre MUST ir solo en esa parte de la dirección, que el
   navegador no envía al servidor.
 
@@ -626,7 +660,7 @@ y comprobar que los archivos quedan idénticos.
 ### Measurable Outcomes
 
 - **SC-001**: Con el monitor de red abierto, usar todas las funciones con notas cargadas (incluida la IA) produce 0
-  conexiones salientes.
+  conexiones salientes de la app.
 - **SC-002**: En modo avión, el 100 % de las funciones (incluida la IA ya preparada) funcionan.
 - **SC-003**: Tras cualquier sesión, la carpeta contiene solo archivos que el usuario creó, movió o pidió guardar, y
   Obsidian abre todas las notas sin diferencias.

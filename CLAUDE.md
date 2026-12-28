@@ -23,7 +23,8 @@ Sin backend, sin build.
 3. Las notas nunca se guardan en el repositorio. Son archivos `.md` normales y compatibles con Obsidian: no añadir
    metadatos propios a las notas. La app no crea archivos propios en la carpeta (`repaso.json` es de una
    versión antigua: se ignora).
-   **Nada sale del dispositivo**: no relajar la `Content-Security-Policy` ni añadir peticiones a servidores.
+   **La app no envía nada por su cuenta**: no relajar la `Content-Security-Policy` ni añadir peticiones a servidores. Única excepción (decisión del
+   usuario): «Enviar a Claude» comparte o copia la nota elegida tras enseñar el texto exacto.
 4. La carpeta se abre con File System Access API; el handle se recuerda en IndexedDB.
 5. Español en toda la interfaz, incluidos los errores.
 
@@ -59,6 +60,9 @@ Sin backend, sin build.
 - **Carpetas ocultas** — lo que empieza por punto no se lee, salvo `.adjuntos/` (`ocultos`, `oculto()`), donde Casas guarda sus fotos:
   se ven en las notas y en ningún otro sitio. La papelera es `.papelera/`; `esPap()` reconoce también la de antes.
 - **Abrir desde otra app** — `abreDeFuera()` atiende `#abre=Nota#Sección` (lo usa GlobalManager). No pasarlo a `?…`: iría al servidor.
+- **Claude** — `pideEnviar()` compone y enseña el texto (`PEDIDOS`, `pedido()`). La vuelta entra por `pideTraer()` o por `share_target` del manifest:
+  `recibe()` en `sw.js` atiende el POST y lo deja en la caché `mindmap-entrada`; `miraRecibido()` la lee. Todo pasa por `revisa()`, que enseña los
+  cambios (`compara()`) y no guarda nada hasta aceptar.
 - **Archivo** — `archiva()` archiva o recupera según `esArch()`; la ruta original es la de dentro de `archived/`.
 - **Modo básico** — `basico()` sustituye a la app si no hay `showDirectoryPicker`. Borradores en `localStorage` (`mm.basico.*`); solo
   JS y CSS que entienda Chrome 101.
