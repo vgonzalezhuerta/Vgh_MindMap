@@ -393,7 +393,34 @@ En un móvil viejo cuyo Chrome no puede abrir carpetas (anterior a la 132), quie
 
 ---
 
+### User Story 23 - Usar las secciones como si fueran notas (Priority: P1) ✅
+
+Quiero menos archivos y más grandes (uno por grupo o por zona) sin tener que desplazarme por ellos: cada sección sale en la lista, en
+el panel y en los mapas como antes salía cada nota.
+
+**Independent Test**: Con una nota inventada de tres `##`, abrir la segunda desde la lista y desde el mapa, editarla y comprobar que en
+el disco solo cambia ese tramo.
+
+**Acceptance Scenarios**:
+
+1. **Given** una nota con secciones, **Then** en la lista se despliegan bajo ella, en el panel salen en «Secciones» y en los mapas cada una es
+   una bola más pequeña unida a su nota.
+2. **Given** abro una sección, **Then** veo solo su contenido, y una fila de botones lleva a las demás y a la nota entera («Todo»).
+3. **Given** edito una sección, **Then** el editor solo tiene su texto y el resto del archivo no cambia.
+4. **Given** un enlace escrito en una sección o con `#Sección`, **Then** en el mapa sale de esa sección o llega a ella, y al pulsarlo se abre sola.
+5. **Given** renombro una sección con ✎, **Then** se corrigen los enlaces que llevan a ella, también los de diagramas.
+6. **Given** borro una sección, **Then** queda una copia en `.papelera/`, el resto de la nota sigue igual y puedo deshacerlo durante unos segundos.
+7. **Given** escribo `[[` y parte del nombre, o `[[Nota#`, **Then** se sugieren secciones. La búsqueda también lleva a la sección.
+8. **Given** «Filtros», **When** quito «Secciones de las notas», **Then** los mapas vuelven a tener una bola por nota.
+
+---
+
 ### Edge Cases
+
+- Qué es una sección: los encabezados del nivel más alto de la nota. Un único título 1 al principio es el título de la nota, no una sección.
+  Los subtítulos van dentro de su sección. Los `#` dentro de código no cuentan.
+- Dos secciones con el mismo nombre: salen las dos; un enlace lleva a la primera, como en Obsidian.
+- La sección abierta desaparece del archivo desde fuera: se muestra la nota entera.
 
 - Carpeta sincronizada por Drive, OneDrive, iCloud o Dropbox: la app no lo impide, pero Ajustes y el README advierten
   de que así las notas sí salen del dispositivo.
@@ -452,6 +479,8 @@ En un móvil viejo cuyo Chrome no puede abrir carpetas (anterior a la 132), quie
   mostrarse dentro de las notas sin salir en la lista, la búsqueda ni los mapas.
 - **FR-050**: Sin acceso a carpetas, la app MUST ofrecer un modo básico: crear, editar, borrar y descargar notas como `.md`. Los
   borradores MUST quedarse en el navegador, sin red, y la app MUST avisar de que se pierden si se borran sus datos.
+- **FR-051**: Cada sección MUST poder abrirse, editarse, enlazarse, buscarse, renombrarse y borrarse por separado, y verse en la lista, el
+  panel y los mapas. Editar una sección MUST NOT cambiar el resto del archivo. Las secciones MUST salir de los encabezados, sin metadatos.
 - **FR-049**: La app MUST abrir la nota y sección indicadas en `#abre=`. El nombre MUST ir solo en esa parte de la dirección, que el
   navegador no envía al servidor.
 

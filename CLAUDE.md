@@ -62,6 +62,9 @@ Sin backend, sin build.
 - **Archivo** — `archiva()` archiva o recupera según `esArch()`; la ruta original es la de dentro de `archived/`.
 - **Modo básico** — `basico()` sustituye a la app si no hay `showDirectoryPicker`. Borradores en `localStorage` (`mm.basico.*`); solo
   JS y CSS que entienda Chrome 101.
+- **Secciones** — `secciones()` las saca del texto en `analiza()` (`n.secs`, `n.cabs`); `sec` es la clave de la abierta y `secAct()` la busca.
+  `parteSec()`/`compone()` separan el tramo que se edita del resto del archivo (`tramo`): todo cambio de `n.txt` desde fuera del editor debe
+  llamar a `ponTexto()`. `renombraSec()` corrige los enlaces. En los mapas son nodos `s:ruta#clave` con `sec`; su `nota` es la que las contiene.
 - **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android y los botones ← →
   (`pos`, `tope`, `pintaIr()`); `mudadas` sigue a las notas renombradas.
 
