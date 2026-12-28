@@ -65,6 +65,8 @@ Sin backend, sin build.
 - **Secciones** — `secciones()` las saca del texto en `analiza()` (`n.secs`, `n.cabs`); `sec` es la clave de la abierta y `secAct()` la busca.
   `parteSec()`/`compone()` separan el tramo que se edita del resto del archivo (`tramo`): todo cambio de `n.txt` desde fuera del editor debe
   llamar a `ponTexto()`. `renombraSec()` corrige los enlaces. En los mapas son nodos `s:ruta#clave` con `sec`; su `nota` es la que las contiene.
+- **Carpeta → documento** — `unifica()` lo calcula sin tocar nada (compone dos veces: la primera, para saber dónde cae cada encabezado) y `une1()`
+  escribe: copia en la papelera, documento, enlaces de fuera y, al final, borra las notas. `cadena()` resuelve anclas `#Uno#Dos`.
 - **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android y los botones ← →
   (`pos`, `tope`, `pintaIr()`); `mudadas` sigue a las notas renombradas.
 

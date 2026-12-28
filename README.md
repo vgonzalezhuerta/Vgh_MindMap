@@ -38,6 +38,8 @@ copia: haz tú copias de la carpeta.
 - **Secciones**: cada `## Encabezado` de una nota se usa como si fuera una nota aparte. Sale bajo ella en la lista (pulsa el número), en el
   panel y en los mapas; se abre y se edita sola, y ✎ la renombra corrigiendo los enlaces. Así caben muchos temas en un archivo sin
   desplazarse por él. En «Filtros» del mapa se pueden ocultar.
+- **Convertir una carpeta en un documento** (⋯ de la carpeta): cada nota pasa a ser una sección `##` con su nombre y sus encabezados bajan un
+  nivel; las subcarpetas son secciones que contienen las suyas. Los enlaces se corrigen y las notas originales quedan en `.papelera/`.
 - **Etiquetas**: `#etiqueta` en el texto o `tags:` en la cabecera. Buscar `#etiqueta` lista sus notas.
 - **Botones de formato** al editar: encabezados, negrita, cursiva, listas, tareas, tablas, citas, código, enlaces y
   deshacer. Las imágenes que insertes o pegues se copian en `adjuntos/`.

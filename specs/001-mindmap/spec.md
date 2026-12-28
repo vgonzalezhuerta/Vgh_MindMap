@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13 y 19–21 implementadas (versión `mindmap-v17`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13 y 19–24 implementadas (versión `mindmap-v20`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -415,8 +415,32 @@ el disco solo cambia ese tramo.
 
 ---
 
+### User Story 24 - Convertir una carpeta en un solo documento (Priority: P1) ✅
+
+Tengo carpetas con muchas notas pequeñas y quiero pasarlas a un único archivo con secciones, sin rehacer títulos ni enlaces a mano.
+
+**Independent Test**: Con una carpeta inventada con subcarpeta, encabezados repetidos y enlaces desde fuera, convertirla y comprobar que cada
+enlace lleva a la sección de la nota a la que llevaba.
+
+**Acceptance Scenarios**:
+
+1. **Given** ⋯ de una carpeta con notas → «Convertir en un solo documento», **Then** cada nota es una sección `##` con el nombre del archivo y sus
+   encabezados bajan un nivel (`##` → `###`, `###` → `####`…).
+2. **Given** una subcarpeta, **Then** es una sección `##` y sus notas van dentro como `###`, con sus encabezados un nivel más abajo.
+3. **Given** la carpeta tiene nota propia, **Then** su texto es el principio del documento.
+4. **Given** enlaces a esas notas o a sus secciones, desde fuera, entre ellas o desde diagramas, **Then** llevan a la sección que les toca y se
+   siguen leyendo igual.
+5. **Given** termina, **Then** las notas originales están en `.papelera/`, la carpeta vacía desaparece y se abre el documento.
+6. **Given** la carpeta tiene adjuntos, **Then** se quedan donde estaban y se propone el documento como nota de esa carpeta.
+
+---
+
 ### Edge Cases
 
+- Al convertir una carpeta: el título 1 de una nota se quita si es igual a su nombre y, si no, queda en negrita; con varios títulos 1, bajan dos
+  niveles. Lo que pasaría del nivel 6 se queda en el 6, y se avisa antes. Las etiquetas de la cabecera pasan a su sección como `#etiqueta` y las demás
+  propiedades a un bloque de código. Dos secciones hermanas con el mismo nombre: la segunda lleva un «2».
+- Un enlace a un encabezado repetido se escribe `[[Nota#Sección#Subtítulo]]`, la forma de Obsidian.
 - Qué es una sección: los encabezados del nivel más alto de la nota. Un único título 1 al principio es el título de la nota, no una sección.
   Los subtítulos van dentro de su sección. Los `#` dentro de código no cuentan.
 - Dos secciones con el mismo nombre: salen las dos; un enlace lleva a la primera, como en Obsidian.
@@ -481,6 +505,8 @@ el disco solo cambia ese tramo.
   borradores MUST quedarse en el navegador, sin red, y la app MUST avisar de que se pierden si se borran sus datos.
 - **FR-051**: Cada sección MUST poder abrirse, editarse, enlazarse, buscarse, renombrarse y borrarse por separado, y verse en la lista, el
   panel y los mapas. Editar una sección MUST NOT cambiar el resto del archivo. Las secciones MUST salir de los encabezados, sin metadatos.
+- **FR-052**: Los usuarios MUST poder convertir una carpeta en un documento con una sección por nota, bajando sus encabezados. Los enlaces MUST seguir
+  llevando al mismo contenido y las notas originales MUST NOT quitarse hasta haber guardado su copia en `.papelera/` y el documento.
 - **FR-049**: La app MUST abrir la nota y sección indicadas en `#abre=`. El nombre MUST ir solo en esa parte de la dirección, que el
   navegador no envía al servidor.
 

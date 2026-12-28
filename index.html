@@ -234,7 +234,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
   // Lo que otra app guarda en una carpeta «.adjuntos» (Casas, por ejemplo) no sale en la lista ni en los mapas, pero sus fotos sí se ven en las notas.
   let ocultos = new Map(); const hAdj = r => adjuntos.get(r) || ocultos.get(r);
-  const VERSION = 'mindmap-v19'; // la misma que en sw.js
+  const VERSION = 'mindmap-v20'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -323,15 +323,29 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   const claveSec = x => clave(String(x).replace(/[#^|\[\]]/g, ' ').replace(/\s+/g, ' ').trim());
   const anclaDe = s => s.crudo.replace(/[#^|\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
   const limpiaTit = x => x.replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|__|~~|==|`/g, '').trim() || 'Sin título';
-  function secciones(t) { // → {cabs: todos los encabezados, secs, nivel}
+  function secciones(t) { // → {cabs: todos los encabezados, secs, nivel, titulo: el título 1 de la nota, o null}
     const f = reFrente.exec(t), d0 = f ? f[0].length : 0, cabs = []; let i = d0;
     for (const l of tapaCodigo(t.slice(d0)).split('\n')) { if (/^ {0,3}#{1,6}(?: |$)/.test(l)) { const m = reCab.exec(t.slice(i, i + l.length)); if (m) cabs.push({ n: m[1].length, crudo: (m[2] || '').trim(), k: claveSec(m[2] || ''), ini: i }); } i += l.length + 1; }
     const titulo = cabs.length && cabs[0].n === 1 && cabs.filter(c => c.n === 1).length === 1, l = titulo ? cabs.slice(1) : cabs, nivel = l.length ? Math.min(...l.map(c => c.n)) : 2;
     const ya = new Map(), secs = l.filter(c => c.n === nivel).map(c => { const v = (ya.get(c.k) || 0) + 1; ya.set(c.k, v); return { ...c, k: (c.k || 'sin título') + (v > 1 ? '#' + v : ''), t: limpiaTit(c.crudo) }; });
-    secs.forEach((x, j) => { x.fin = j + 1 < secs.length ? secs[j + 1].ini : t.length; }); return { cabs, secs, nivel };
+    secs.forEach((x, j) => { x.fin = j + 1 < secs.length ? secs[j + 1].ini : t.length; }); return { cabs, secs, nivel, titulo: titulo ? cabs[0] : null };
   }
   const secEn = (n, p) => n.secs.find(s => p >= s.ini && p < s.fin) || null, secK = (n, k) => k && n.secs.find(s => s.k === k) || null;
-  function cabDe(n, ancla) { const k = claveSec(String(ancla || '').split('#').pop()); return k && (n.cabs.find(c => c.k === k) || n.cabs.find(c => c.k.replace(/ /g, '-') === k)) || null; } // encabezado al que lleva un #ancla
+  // Encabezados por los que pasa un ancla: #Uno#Dos es el «Dos» que hay dentro de «Uno», como en Obsidian;
+  // primero, el que cuelga justo de él. Si no cuadra, vale el último nombre.
+  function cadena(n, ancla) {
+    const p = String(ancla || '').split('#').map(claveSec).filter(Boolean); if (!p.length) return null;
+    const busca = (es, q, desde, nivel, justo) => {
+      let min = 9; for (let i = desde; i < n.cabs.length && n.cabs[i].n > nivel; i++) {
+        const c = n.cabs[i], hijo = c.n <= min; min = Math.min(min, c.n); if ((justo && desde && !hijo) || !es(c.k, q[0])) continue;
+        const r = q.length > 1 ? busca(es, q.slice(1), i + 1, c.n, justo) : []; if (r) return [c, ...r];
+      } return null;
+    };
+    const igual = (k, x) => k === x, guiones = (k, x) => k.replace(/ /g, '-') === x, u = p.slice(-1);
+    return busca(igual, p, 0, 0, true) || busca(igual, p, 0, 0) || busca(guiones, p, 0, 0) || busca(igual, u, 0, 0) || busca(guiones, u, 0, 0);
+  }
+  function cabDe(n, ancla) { const c = cadena(n, ancla); return c && c[c.length - 1]; } // encabezado al que lleva un #ancla
+  const codAncla = x => encodeURIComponent(x).replace(/['!*()]/g, c => '%' + c.charCodeAt(0).toString(16));
   const secDe = (n, ancla) => { const c = cabDe(n, ancla); return c && secEn(n, c.ini); };
   function analiza(n) { n.propios = []; n.links = enlaces(n.txt, n.propios); n.tags = etiquetas(n.txt); Object.assign(n, secciones(n.txt)); sello++; }
 
@@ -708,15 +722,16 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     t = pon(t); const f = await escribe(ruta, t); diags.set(ruta, { mod: f.lastModified, links: enlacesDiag(t) }); sello++;
   }
   let diagPend = []; // [diagrama, Map viejo → nuevo]: lo prepara traslada() y lo escribe guardaTocadas()
+  const aDonde = (l, x) => resuelve(l, x) || (esAdjunto(l) ? resuelveAdj(l.destino, x) : null); // nota, o ruta del adjunto
+  const exacto = (l, x, r) => { const q = destinoV(sinMd(l.destino), x); return clave(enV(q.v, q.ex ? une('', q.r) : une(carpetaDe(sinV(x.ruta)), q.r, true))) === clave(sinMd(r)); }; // si la ruta relativa lleva justo a r, también para otros programas
   // Cambia rutas en memoria (`a`: ruta vieja → nueva) y reescribe los enlaces que dejarían de llevar al mismo sitio.
   // Es síncrono a propósito: así no se cuela una pulsación del editor entre medias. Devuelve las notas tocadas.
   // `entre` se ejecuta en medio: sirve para cambiar el nombre @ de una carpeta.
   function traslada(a, entre) {
     for (const r of a.values()) conPadres(carpetaDe(r)).forEach(c => dirs.add(c));
-    const lleva = (l, x) => resuelve(l, x) || (esAdjunto(l) ? resuelveAdj(l.destino, x) : null), ruta = d => typeof d === 'string' ? d : d.ruta;
-    const exacto = (l, x, r) => { const q = destinoV(sinMd(l.destino), x); return clave(enV(q.v, q.ex ? une('', q.r) : une(carpetaDe(sinV(x.ruta)), q.r, true))) === clave(sinMd(r)); };
+    const ruta = d => typeof d === 'string' ? d : d.ruta;
     for (const [v, r] of a) mudadas.set(v, r);
-    const previo = [...notas.values()].map(x => [x, x.links.map(l => { const d = lleva(l, x); return d && { d, vieja: ruta(d), ex: l.tipo === 'md' && exacto(l, x, ruta(d)) }; })]);
+    const previo = [...notas.values()].map(x => [x, x.links.map(l => { const d = aDonde(l, x); return d && { d, vieja: ruta(d), ex: l.tipo === 'md' && exacto(l, x, ruta(d)) }; })]);
     const previoD = [...diags].map(([r, d]) => [r, d.links.map(l => [l, apuntado(l, r)]).filter(x => x[1]).map(([l, d]) => [l, d, ruta(d)])]);
     if (entre) entre();
     for (const n of [...notas.values()]) if (a.has(n.ruta)) { notas.delete(n.ruta); n.ruta = a.get(n.ruta); }
@@ -728,7 +743,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       for (let i = x.links.length - 1; i >= 0; i--) {
         const l = x.links[i], q = dest[i]; if (!q) continue;
         const d = typeof q.d === 'string' ? a.get(q.d) || q.d : q.d, r = ruta(d), renombrada = base(q.vieja) !== base(r) && clave(base(sinMd(l.destino))) === clave(base(sinMd(q.vieja)));
-        if (lleva(l, x) === d && !renombrada && (!q.ex || exacto(l, x, r))) continue;
+        if (aDonde(l, x) === d && !renombrada && (!q.ex || exacto(l, x, r))) continue;
         s = s.slice(0, l.ini) + (l.tipo === 'md' ? destinoMd({ ruta: r }, x, l.crudo) : typeof d === 'string' ? destinoAdj(d, x) : destinoWiki(d, x)) + s.slice(l.fin); hay = true;
       }
       if (hay && s !== x.txt) { x.txt = s; x.sucio = true; analiza(x); tocadas.push(x); if (x === actual) ponTexto(); }
@@ -910,7 +925,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (esMonte(c)) return menuMonte(monteDe(c));
     if (esRaizArch(c)) return menu('Archivadas', [['Recuperar todo', () => recuperaTodo(c), 0, 'rec'], ['Borrar todo lo archivado', () => pideBorrarCarpeta(c), 1, 'bor']]);
     if (esArch(c)) return menu(sinArch(c), [...(notaDeCar(c) ? [['Abrir su nota', () => abreNotaCar(c), 0, 'fn']] : []), ['Recuperar carpeta', () => archiva({ t: 'c', r: c }), 0, 'rec'], ['Borrar carpeta', () => pideBorrarCarpeta(c), 1, 'bor']]);
-    menu(c, [[notaDeCar(c) ? 'Abrir su nota' : 'Crear su nota', () => abreNotaCar(c), 0, 'fn'], ['Nueva nota aquí', () => pideNueva(c + '/'), 0, 'nota'], ['Nuevo diagrama aquí', () => pideDiagramaSuelto('diagrama', c + '/'), 0, 'diag'], ['Nueva carpeta dentro', () => pideCarpeta(c + '/'), 0, 'dentro'], ['Renombrar', () => pideRenombrarCarpeta(c), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'c', r: c }), 0, 'mov'], ['Archivar carpeta', () => archiva({ t: 'c', r: c }), 0, 'arc'],
+    menu(c, [[notaDeCar(c) ? 'Abrir su nota' : 'Crear su nota', () => abreNotaCar(c), 0, 'fn'], ['Nueva nota aquí', () => pideNueva(c + '/'), 0, 'nota'], ['Nuevo diagrama aquí', () => pideDiagramaSuelto('diagrama', c + '/'), 0, 'diag'], ['Nueva carpeta dentro', () => pideCarpeta(c + '/'), 0, 'dentro'], ['Renombrar', () => pideRenombrarCarpeta(c), 0, 'ren'], ['Mover a otra carpeta', () => pideMover({ t: 'c', r: c }), 0, 'mov'], ...([...notas.keys()].some(r => r.startsWith(c + '/')) ? [['Convertir en un solo documento', () => pideUnir(c), 0, 'unir']] : []), ['Archivar carpeta', () => archiva({ t: 'c', r: c }), 0, 'arc'],
 ['Borrar carpeta', () => pideBorrarCarpeta(c), 1, 'bor']]);
   }
   function borraCarpetaEntera(c) {
@@ -980,10 +995,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   function renombraSec(n, k, t) { // → en cuántos enlaces se ha cambiado
     const s = secK(n, k); if (!s) throw new Error('La sección ya no está en la nota.'); titSec(t, n, s); if (t === s.crudo) return 0;
-    const lleva = a => { const c = cabDe(n, a); return !!c && c.ini === s.ini; }, nueva = anclaDe({ crudo: t }), cod = x => encodeURIComponent(x).replace(/['!*()]/g, c => '%' + c.charCodeAt(0).toString(16)), pon = (a, md) => { const p = a.lastIndexOf('#') + 1; return a.slice(0, p) + (md ? cod(nueva) : nueva); };
+    const lleva = a => (cadena(n, a) || []).some(c => c.ini === s.ini), nueva = anclaDe({ crudo: t });
+    const pon = (a, md) => { // cambia el nombre en el tramo del ancla que le toca: #Sección o #Sección#Subtítulo
+      const v = a.split('#'), c = cadena(n, md ? decod(a) : a), con = v.map((x, i) => claveSec(md ? decod(x) : x) ? i : -1).filter(i => i >= 0).slice(-c.length);
+      c.forEach((x, i) => { if (x.ini === s.ini) v[con[i]] = md ? codAncla(nueva) : nueva; }); return v.join('#');
+    };
     let total = 0; const fin = n.txt.indexOf('\n', s.ini), cab = n.txt.slice(s.ini, fin < 0 ? n.txt.length : fin), dp = [];
     const cambios = [...notas.values()].map(x => [x, [...x.links, ...x.propios].filter(l => l.ancla && (l.destino ? resuelve(l, x) : x) === n && lleva(l.ancla)).map(l => [l.ai, l.af, pon(x.txt.slice(l.ai, l.af), l.tipo === 'md')])]);
-    for (const [r, d] of diags) { const m = new Map(); for (const l of d.links) { const p = parteMd(l.crudo); if (p && p.ancla && resuelve(l, { ruta: r }) === n && lleva(p.ancla)) m.set(l.crudo, l.crudo.slice(0, l.crudo.indexOf('#') + 1) + cod(nueva)); } if (m.size) { dp.push([r, m]); total += m.size; } }
+    for (const [r, d] of diags) { const m = new Map(); for (const l of d.links) { const p = parteMd(l.crudo); if (p && p.ancla && resuelve(l, { ruta: r }) === n && lleva(p.ancla)) { const i = l.crudo.indexOf('#') + 1; m.set(l.crudo, l.crudo.slice(0, i) + pon(l.crudo.slice(i), true)); }; } if (m.size) { dp.push([r, m]); total += m.size; } }
     const deN = cambios.find(c => c[0] === n)[1], enCab = deN.filter(c => c[0] >= s.ini && c[1] <= s.ini + cab.length); for (const c of enCab) deN.splice(deN.indexOf(c), 1);
     deN.push([s.ini, s.ini + cab.length, /^ {0,3}#+/.exec(cab)[0] + ' ' + t]); total--; // el propio título no es un enlace
     const i = n.secs.indexOf(s);
@@ -1012,6 +1031,115 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     const d = dialogo(`<h2>Nueva carpeta</h2><div class="field"><label for="d-r">Nombre</label><input id="d-r" value="${esc(v || '')}" autocomplete="off"><span class="hint">Para crearla dentro de otra: Otra/Nombre</span></div><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Crear</button></div>`);
     const i = d.querySelector('#d-r'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
     d.alEnviar(async () => { if (/\/\s*$/.test(i.value)) throw new Error('Escribe un nombre.'); const c = sinMd(rutaValida(i.value)); if (esPap(sinV(c))) throw new Error('«papelera» está reservada para las notas borradas.'); if (carpetas().some(x => clave(x) === clave(c))) throw new Error('Ya hay una carpeta con ese nombre.'); const nuevas = conPadres(c).filter(x => !carpetas().some(y => clave(y) === clave(x))); await enCola(() => carpeta(c, true)); conPadres(c).forEach(x => dirs.add(x)); nuevas.filter(x => !esArch(x) && !notaDeCar(x)).forEach(creaNotaCar); pinta(true); });
+  }
+
+  /* ---------- convertir una carpeta en un documento ---------- */
+  // Cada nota pasa a ser una sección con su nombre y sus encabezados bajan de nivel; una subcarpeta es una sección que contiene las suyas, tras las notas
+  // sueltas: así, con nombres repetidos, un enlace corto lleva a la de más arriba.
+  // Calcula el resultado sin cambiar nada: {doc, suyas, otras: nota de fuera → texto nuevo, dgs: enlaces de diagramas, sitio: nota → su encabezado, hondas}.
+  function unifica(c, ruta) {
+    const suyas = [...notas.values()].filter(n => n.ruta.startsWith(c + '/')), S = new Set(suyas), partes = []; let hondas = 0;
+    (function baja(d, nivel, t) {
+      const n = notaDeCar(d), ya = new Set(n ? n.cabs.filter(x => x !== n.titulo).map(x => x.k) : []), libre = x => { let y = x, i = 1; while (ya.has(claveSec(y))) y = `${x} ${++i}`; ya.add(claveSec(y)); return y; };
+      partes.push({ n, nivel, t, car: d }); const pre = d + '/', dentro = suyas.filter(x => x.ruta.startsWith(pre) && x !== n);
+      const subs = new Set(dentro.map(x => x.ruta.slice(pre.length)).filter(x => x.includes('/')).map(x => x.split('/')[0]));
+      for (const x of dentro.filter(x => carpetaDe(x.ruta) === d).sort((a, b) => orden(nombre(a), nombre(b)))) partes.push({ n: x, nivel: nivel + 1, t: libre(nombre(x)) });
+      for (const x of [...subs].sort(orden)) baja(pre + x, nivel + 1, libre(x));
+    })(c, 1, sinMd(base(ruta)));
+    const previo = new Map([...notas.values()].map(x => [x, [...x.links, ...(S.has(x) ? x.propios : [])].map(l => { const d = l.destino ? aDonde(l, x) : x; return [l, d, d ? null : clave(rutaFantasma(l, x))]; })]));
+    const previoD = [...diags].map(([r, d]) => [r, d.links.map(l => [l, apuntado(l, r)]).filter(x => S.has(x[1]))]).filter(x => x[1].length);
+    const doc = { ruta, txt: '', base: '', mod: 0, crlf: suyas.every(n => n.crlf), sucio: false }, era = notas, sitio = new Map(), cars = new Map();
+    // En `sitio` y `cars` se apunta qué número de encabezado del documento le toca a cada nota, a cada encabezado suyo y a cada carpeta.
+    let cabs = null; const cambia1 = (t, l) => { for (const [a, b, y] of l.sort((p, q) => q[0] - p[0] || q[1] - p[1])) t = t.slice(0, a) + y + t.slice(b); return t; };
+    const ancla = i => { // lo más corto que lleva a ese encabezado: su nombre o, si se repite, #Sección#Subtítulo
+      const v = [cabs[i]]; for (let j = i - 1; j >= 0; j--) if (cabs[j].n < v[0].n) v.unshift(cabs[j]);
+      if (!anclaDe(cabs[i])) return v.length > 1 ? ancla(cabs.indexOf(v[v.length - 2])) : '';
+      const w = v.map(anclaDe); for (let k = 1; k <= w.length; k++) { const a = w.slice(-k).filter(Boolean).join('#'); if (cabDe({ cabs }, a) === cabs[i]) return a; } return w.filter(Boolean).join('#');
+    };
+    const raiz = partes[0].n, llegaA = (d, a) => { if (/^\^/.test(a)) return a; const x = sitio.get(d), k = a && cabDe(d, a), i = k ? x.cabs.get(k) ?? x.i : x.i; return d === raiz && !k ? '' : ancla(i); };
+    const enTabla = (t, p) => { const L = t.split('\n'); let i = t.slice(0, p).split('\n').length - 1; if (!L[i].replace(reWiki(), '').includes('|')) return false; while (i > 0 && L[i - 1].includes('|')) i--; for (; i < L.length && L[i].includes('|'); i++) if (reSep.test(L[i])) return true; return false; };
+    function deEnlaces(x) { // cambios en los enlaces de una nota: [desde, hasta, texto]
+      const mia = S.has(x), y = mia ? doc : x, r = [];
+      for (const [l, d, f] of previo.get(x)) {
+        const car = !d && cars.has(f) ? cars.get(f) : null;
+        if (!S.has(d) && car === null) { const q = d && (typeof d === 'string' ? d : d.ruta); if (d && (aDonde(l, y) !== d || (l.tipo === 'md' && exacto(l, x, q) && !exacto(l, y, q)))) r.push([l.ini, l.fin, l.tipo === 'md' ? destinoMd({ ruta: q }, y, l.crudo) : typeof d === 'string' ? destinoAdj(d, y) : destinoWiki(d, y)]); continue; }
+        const a = !cabs ? l.ancla : car !== null ? (car ? ancla(car) : '') : llegaA(d, l.ancla), va = l.destino ? aDonde(l, y) === doc : mia; if (va && a === l.ancla) continue;
+        if (l.tipo === 'md') { r.push([l.ini, l.fin, (mia && a ? '' : destinoMd(doc, y, '')) + (a ? '#' + a.split('#').map(codAncla).join('#') : '')]); continue; }
+        const hasta = l.ancla ? l.af : l.fin, dst = mia && a ? '' : va ? l.destino : destinoWiki(doc, y), mudo = /^\\?\|/.test(x.txt.slice(hasta)) || x.txt[l.desde] === '!' || x.cabs.some(k => k.ini <= l.ini && !x.txt.slice(k.ini, l.ini).includes('\n'));
+        r.push([l.ini, hasta, dst + (a ? '#' + a : '') + (mudo ? '' : (enTabla(x.txt, l.ini) ? '\\|' : '|') + (l.destino ? l.destino + (l.ancla ? ' › ' + l.ancla : '') : l.ancla))]); // se sigue leyendo lo mismo
+      }
+      return r;
+    }
+    function compon() {
+      let i = 0, frente = ''; const trozos = [], tags = [], pies = new Set(); hondas = 0;
+      for (const { n, nivel, t, car } of partes) {
+        const mio = i, suCab = nivel === 1 && n && n.titulo; if (car) cars.set(clave(sinMd(rutaDeCar(car))), mio); if (!suCab) i++;
+        const cab = '#'.repeat(Math.min(6, nivel)) + ' ' + t; if (!n) { trozos.push(cab); continue; }
+        const k = n.titulo, l = deEnlaces(n), m = new Map(), baja = nivel - 1 + (!k && n.cabs.some(x => x.n === 1) ? 1 : 0); sitio.set(n, { i: mio, cabs: m });
+        for (const x of n.cabs) {
+          const p = /^ {0,3}#+/.exec(n.txt.slice(x.ini, x.ini + 10))[0].length, f = n.txt.indexOf('\n', x.ini), fin = f < 0 ? n.txt.length : f;
+          if (x === k && !suCab) { // el título de la nota lo sustituye el de la sección; si decía otra cosa, se queda en negrita
+            m.set(x, mio); if (claveSec(x.crudo) === claveSec(nombre(n)) || !x.crudo) { for (let j = l.length - 1; j >= 0; j--) if (l[j][0] >= x.ini && l[j][1] <= fin) l.splice(j, 1); l.push([x.ini, fin, '']); }
+            else { const b = n.txt.slice(x.ini + p, fin) === ' ' + x.crudo && !/[*_]/.test(x.crudo) ? '**' : ''; l.push([x.ini, x.ini + p + 1, b], [fin, fin, b + (/^\n[^\n]/.test(n.txt.slice(fin)) ? '\n' : '')]); } continue;
+          }
+          m.set(x, i++); if (x.n + baja > 6) hondas++; l.push([x.ini, x.ini + p, '#'.repeat(Math.min(6, x.n + baja))]);
+        }
+        let s = cambia1(n.txt, l); const f0 = reFrente.exec(s);
+        if (nivel === 1) { frente = f0 ? f0[0] : ''; if (frente && !frente.endsWith('\n')) frente += '\n'; s = s.slice(f0 ? f0[0].length : 0); }
+        else if (f0) { // las etiquetas siguen en su sección; las demás propiedades quedan a la vista en un bloque
+          const et = etiquetas(s, 'prop'), bien = et.filter(x => /^[\p{L}\p{N}_/-]+$/u.test(x)), y = conEtiquetas(f0[0], []), pr = (reFrente.test(y) ? y : '').replace(/^---\n|(?:^|\n)---\n?$/g, '').trim(), v = pr.includes('```') ? '~~~~' : '```';
+          tags.push(...et.filter(x => !bien.includes(x))); s = [bien.map(x => '#' + x).join(' '), pr && `${v}yaml\n${pr}\n${v}`, s.slice(f0[0].length).replace(/^(?:[ \t]*\n)+/, '')].filter(Boolean).join('\n\n');
+        }
+        s = s.replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+        if (s && tapaCodigo(s + '\nx').endsWith(' ')) for (const z of s.split('\n').map(x => /^\s*(```+|~~~+)/.exec(x)).filter(Boolean).reverse()) if (tapaCodigo(`${s}\n${z[1]}\nx`).endsWith('x')) { s += '\n' + z[1]; break; } // un bloque de código sin cerrar se comería lo que sigue
+        const ids = new Set([...tapaCodigo(s).matchAll(/\[\^([^\]\s]+)\]/g)].map(x => x[1])), otro = new Map(); // notas al pie: el mismo número en dos notas no puede ser la misma
+        for (const x of ids) { let y = x, j = 1; while (pies.has(y) || (y !== x && ids.has(y))) y = `${x}-${++j}`; pies.add(y); if (y !== x) otro.set(x, y); }
+        if (otro.size) s = cambia1(s, [...tapaCodigo(s).matchAll(/\[\^([^\]\s]+)\]/g)].filter(x => otro.has(x[1])).map(x => [x.index, x.index + x[0].length, `[^${otro.get(x[1])}]`]));
+        if (!suCab) trozos.push(cab); if (s) trozos.push(s);
+      }
+      let t = frente + trozos.join('\n\n') + '\n'; if (tags.length) t = conEtiquetas(t, [...new Map([...etiquetas(t, 'prop'), ...tags].map(x => [clave(x), x])).values()]);
+      const r = secciones(t).cabs; if (r.length !== i) throw new Error('Alguna nota tiene un bloque de código o unas propiedades que la app no sabe unir.'); cabs = r; return t;
+    }
+    try { // los enlaces se prueban como quedarían: sin las notas y con el documento
+      notas = new Map([...notas].filter(([, n]) => !S.has(n))); analiza(doc); notas.set(ruta, doc); indexa();
+      compon(); doc.txt = compon(); analiza(doc); const otras = new Map(); // la primera vez no se sabe aún dónde cae cada encabezado
+      for (const x of era.values()) if (!S.has(x)) { const l = deEnlaces(x); if (l.length) otras.set(x, cambia1(x.txt, l)); }
+      const dgs = previoD.map(([r, l]) => [r, new Map(l.map(([k, d]) => { const a = llegaA(d, (parteMd(k.crudo) || {}).ancla || ''); return [k.crudo, destinoDiag(ruta, r) + (a ? '#' + a.split('#').map(codAncla).join('#') : '')]; }))]);
+      return { doc, suyas, otras, dgs, sitio, hondas };
+    } finally { notas = era; indexa(); }
+  }
+  function une1(c, ruta) { // → {doc, k: notas de fuera corregidas}
+    return enCola(async () => {
+      for (const n of [...notas.values()]) await escribeNota(n); await carga();
+      const otra = porClave.get(clave(sinMd(ruta))); if (otra && !otra.ruta.startsWith(c + '/')) throw new Error('Ya hay una nota con ese nombre.');
+      if (otra) ruta = otra.ruta; else if (await leeSiHay(ruta)) throw new Error('Ya hay un archivo con ese nombre en la carpeta; relee la carpeta.');
+      const u = unifica(c, ruta), { doc, suyas, otras } = u, antes = new Map([...suyas, ...otras.keys()].map(n => [n, n.txt])), disco = (n, t) => n.crlf ? t.replace(/\n/g, '\r\n') : t;
+      if (!suyas.length) throw new Error('La carpeta ya no tiene notas.');
+      const pap = `${papDe(c)}/${base(c)} (${marcaHora()})`; for (const n of suyas) await escribe(pap + n.ruta.slice(c.length), disco(n, n.txt));
+      const vuelve = async () => { if (otra) otra.mod = (await escribe(ruta, disco(otra, otra.txt))).lastModified; else await borraArchivo(ruta); };
+      try { doc.mod = (await escribe(ruta, disco(doc, doc.txt))).lastModified; if ([...antes].some(([n, t]) => n.txt !== t)) throw new Error('Alguna nota ha cambiado mientras tanto; vuelve a intentarlo.'); }
+      catch (e) { await vuelve().catch(() => { }); throw e; }
+      doc.base = doc.txt; const mal = [], S = new Set(suyas);
+      if (S.has(actual)) { const s = secEn(doc, doc.cabs[u.sitio.get(actual).i].ini); actual = doc; sec = s ? s.k : null; modo = 'leer'; }
+      for (const n of suyas) { n.borrada = true; n.sucio = false; notas.delete(n.ruta); if (n.ruta !== ruta) mudadas.set(n.ruta, ruta); } mudadas.delete(ruta);
+      notas.set(ruta, doc); conPadres(carpetaDe(ruta)).forEach(x => dirs.add(x));
+      for (const [x, t] of otras) { x.txt = t; x.sucio = true; analiza(x); if (x === actual) ponTexto(); } indexa();
+      for (const n of suyas) if (n.ruta !== ruta) try { await borraArchivo(n.ruta); } catch (e) { if (e.name !== 'NotFoundError') mal.push(nombre(n)); }
+      diagPend.push(...u.dgs); await guardaTocadas([...otras.keys()]);
+      if (mal.length) setStatus(`Documento creado, pero no se pudieron quitar las notas originales: ${mal.join(', ')}. Bórralas a mano.`, true); return { doc, k: otras.size };
+    });
+  }
+  function pideUnir(c) {
+    if (cargando) return trasCarga(() => pideUnir(c));
+    const dentro = r => r.startsWith(c + '/'), nn = [...notas.keys()].filter(dentro).length, na = [...adjuntos.keys(), ...ocultos.keys()].filter(dentro).length;
+    // Si en la carpeta quedan adjuntos, el documento se queda con ellos, como nota de la carpeta.
+    const v = sinMd(na || porClave.has(clave(c)) ? rutaDeCar(c) : c + '.md'); let h = 0; try { h = unifica(c, v + '.md').hondas; } catch (e) { return setStatus(`No se puede convertir «${c}»: ${e.message}`, true); }
+    const d = dialogo(`<h2>Convertir «${esc(c)}» en un documento</h2><p>${nn === 1 ? 'Su nota pasa' : `Sus ${nn} notas pasan`} a un solo archivo. Cada nota será una sección con su nombre (<code>##</code>) y sus encabezados bajan un nivel: <code>##</code> pasa a <code>###</code>, etc. Una subcarpeta es una sección que contiene las de sus notas.</p>${campoRuta(v)}<p class="hint" style="margin-top:8px">Los enlaces se corrigen solos. Las notas originales quedan en <code>.papelera</code>.${na ? ` ${na === 1 ? 'El adjunto se queda' : `Los ${na} adjuntos se quedan`} en su carpeta.` : ''}${h ? ` Markdown solo tiene 6 niveles: ${h === 1 ? '1 encabezado más hondo se quedará' : h + ' encabezados más hondos se quedarán'} en el sexto.` : ''}</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Convertir</button></div>`);
+    d.alEnviar(async () => {
+      if (hayError()) setStatus(''); const { doc, k } = await une1(c, rutaValida(d.querySelector('#d-r').value)); await quitaVacias(x => x === c || dentro(x));
+      const f = leeFiltros(); f.fuera = f.fuera.filter(x => dirs.has(x) || !(x === c || dentro(x))); guardaFiltros();
+      return () => { ve({ vista: 'nota', ruta: doc.ruta, sec: actual === doc ? sec : null }); if (!hayError()) flash(`${nn === 1 ? '1 nota unida' : nn + ' notas unidas'} en «${nombre(doc)}»${k ? `; enlaces corregidos en ${k} ${k === 1 ? 'nota' : 'notas'} de fuera` : ''}.`); };
+    });
   }
 
   /* ---------- mover ---------- */
@@ -1489,9 +1617,11 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     }
   }
   function irA(n, ancla, sustituye) { // abre la nota, o solo la sección a la que lleva el ancla
-    const c = cabDe(n, ancla), s = c && secEn(n, c.ini), k = s ? s.k : null; if (n !== actual || k !== sec || vista !== 'nota') ve({ vista: 'nota', ruta: n.ruta, sec: k }, sustituye); if (c && !(s && s.ini === c.ini)) vaA(ancla); return k;
+    const c = cabDe(n, ancla), s = c && secEn(n, c.ini), k = s ? s.k : null; if (n !== actual || k !== sec || vista !== 'nota') ve({ vista: 'nota', ruta: n.ruta, sec: k }, sustituye); if (c && !(s && s.ini === c.ini)) vaA(n, s, c); return k;
   }
-  function vaA(ancla) { const k = claveSec(ancla.split('#').pop()); if (k) { const h = [...document.querySelectorAll('#leer [data-h]')].find(x => claveSec(x.dataset.h) === k || claveSec(x.dataset.h).replace(/ /g, '-') === k); if (h) h.scrollIntoView(); } }
+  function vaA(n, s, c) { // si hay varios con el mismo nombre a la vista, al que toca
+    const h = [...document.querySelectorAll('#leer [data-h]')].filter(x => claveSec(x.dataset.h) === c.k), i = n.cabs.filter(x => x.k === c.k && x.ini < c.ini && (!s || x.ini > s.ini)).length, x = h[i] || h[0]; if (x) x.scrollIntoView();
+  }
   // Otra app abre una nota con «#abre=Nota#Sección». Va tras la almohadilla a propósito: esa parte de la dirección no se envía al servidor.
   async function abreDeFuera(yaAbierta) {
     const m = /^#abre=(.+)$/.exec(location.hash); if (!m) return; const d = decod(m[1]), i = d.indexOf('#'), destino = (i < 0 ? d : d.slice(0, i)).trim(), limpia = () => history.replaceState(history.state, '', location.pathname + location.search);
