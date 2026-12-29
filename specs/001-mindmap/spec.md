@@ -37,7 +37,7 @@ las notas sin volver a elegir la carpeta (como mucho, pide confirmar el permiso)
 
 1. **Given** primera visita, **When** pulso elegir carpeta, **Then** la app lista sus notas `.md` y carpetas.
 2. **Given** ya elegí una carpeta, **When** vuelvo a abrir la app, **Then** la recuerda; si el navegador retiró el
-   permiso, me pide recuperarlo con un toque.
+   permiso, me lo pide con mi primer toque, sea donde sea de la pantalla (el navegador no deja pedirlo al cargar).
 3. **Given** sin conexión, **When** abro la app ya visitada, **Then** funciona entera.
 4. **Given** hay una versión nueva publicada, **When** abro la app, **Then** me ofrece «Actualizar» y sigue con la que tengo
    hasta que lo pulso; la versión actual se ve siempre en la cabecera.
@@ -469,7 +469,8 @@ y comprobar que los archivos quedan idénticos.
 
 - Carpeta sincronizada por Drive, OneDrive, iCloud o Dropbox: la app no lo impide, pero Ajustes y el README advierten
   de que así las notas sí salen del dispositivo.
-- El navegador retira el permiso de la carpeta: la app lo dice y ofrece recuperarlo; nada se pierde de la pantalla.
+- El navegador retira el permiso de la carpeta, también con la app en segundo plano: la app lo dice y lo pide con el
+  siguiente toque; si se rechaza, no insiste y queda el botón; nada se pierde de la pantalla.
 - Una carpeta añadida no está disponible: aparece como «sin abrir» y sus enlaces no se rompen.
 - Nombre `papelera` para una nota o carpeta: rechazado, está reservado. La `papelera/` de versiones anteriores a la v17 sigue
   sin leerse; no se mueve ni se borra.
@@ -507,7 +508,7 @@ y comprobar que los archivos quedan idénticos.
 - **FR-008**: La app MUST funcionar en Chrome y Edge de escritorio y Android, sin conexión tras la primera visita, e
   instalarse como aplicación.
 - **FR-009**: La app MUST recordar la carpeta (y las carpetas añadidas) entre sesiones y pedir de nuevo el permiso si el
-  navegador lo retira.
+  navegador lo retira, con el primer toque del usuario.
 - **FR-010**: Toda la interfaz, incluidos los errores, MUST estar en español.
 - **FR-011**: La versión MUST verse en la cabecera; si hay una más nueva, la app MUST ofrecer «Actualizar» y
   MUST NOT cambiar de versión hasta que se pulse, aunque se cierre y se vuelva a abrir.

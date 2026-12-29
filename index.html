@@ -234,7 +234,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
   // Lo que otra app guarda en una carpeta «.adjuntos» (Casas, por ejemplo) no sale en la lista ni en los mapas, pero sus fotos sí se ven en las notas.
   let ocultos = new Map(); const hAdj = r => adjuntos.get(r) || ocultos.get(r);
-  const VERSION = 'mindmap-v21'; // la misma que en sw.js
+  const VERSION = 'mindmap-v22'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -501,6 +501,12 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   async function rememberRoot(h) { try { const d = await idb(); d.transaction('h', 'readwrite').objectStore('h').put(h, 'root'); } catch (e) { } }
   async function recallRoot() { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('h').objectStore('h').get('root'); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; } }
   async function permiso(h, pedir) { const mode = 'readwrite'; if (await h.queryPermission({ mode }) === 'granted') return true; return !!pedir && (await h.requestPermission({ mode })) === 'granted'; }
+  // El permiso solo se puede pedir tras un gesto, nunca al cargar: se deja aquí lo que hará el próximo toque, sea donde sea.
+  let alTocar = null;
+  document.addEventListener('click', e => {
+    if (!alTocar || eligiendo || e.target.closest('#elegir, #ver, #instalar, a[target]')) return; // esos abren otra cosa
+    const f = alTocar; alTocar = null; f(e);
+  }, true);
   function origen(ruta) { const m = monteDe(ruta); if (!m) return [root, ruta]; if (!m.ok) throw new Error(`la carpeta «@${m.n}» no está abierta`); return [m.h, sinV(ruta)]; } // → [handle, ruta dentro]
   const permisoDe = ruta => permiso(origen(ruta)[0], false);
   async function dirDe(ruta, crear) { const [r0, dentro] = origen(ruta); let d = r0; const p = dentro.split('/'); for (const x of p.slice(0, -1)) d = await d.getDirectoryHandle(x, { create: !!crear }); return [d, p[p.length - 1]]; }
@@ -608,6 +614,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   }
   let ultimaLectura = 0;
   async function abre(h, pedir) {
+    alTocar = null;
     const t = ++turno; root = h; porGuardar.clear(); notas = new Map(); adjuntos = new Map(); ocultos = new Map(); diags = new Map(); dirs = new Set(); mudadas.clear(); secMud.clear(); sec = null; filtros = null; actual = null; urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
     gGlobal.olvida(); gLocal.olvida();
     setSync('Leyendo…'); setStatus('');
@@ -661,9 +668,13 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     n.base = t; n.mod = g.lastModified; n.sucio = n.txt !== t;
   }
   window.addEventListener('beforeunload', ev => { if ($('#dg')) { ev.preventDefault(); ev.returnValue = ''; } if (haySucias()) { vacia(); ev.preventDefault(); ev.returnValue = ''; } });
-  document.addEventListener('visibilitychange', () => {
+  document.addEventListener('visibilitychange', async () => {
     if (!root) return;
-    if (document.visibilityState === 'hidden') vacia(); else if (!cargando && Date.now() - ultimaLectura > 20000) relee();
+    if (document.visibilityState === 'hidden') return void vacia();
+    if (!(await permiso(root, false).catch(() => false))) { // Android puede retirarlo en segundo plano
+      setStatus('El navegador ha retirado el permiso sobre la carpeta. Toca donde quieras y acéptalo.', true);
+      alTocar = () => { setStatus(''); relee(true); };
+    } else if (!cargando && Date.now() - ultimaLectura > 20000) relee();
   });
 
   /* ---------- crear, renombrar, borrar ---------- */
@@ -2153,9 +2164,11 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (!('showDirectoryPicker' in window)) return basico();
     const h = await recallRoot();
     if (h) try { if (await permiso(h, false)) { await abre(h); if (root) return; } } catch (e) { }
-    v.innerHTML = `<div class="hero"><h2>Tus conceptos, relacionados</h2><p>Notas en archivos Markdown que se enlazan entre sí, con un mapa por nota y otro de todas. Los archivos se quedan en tu dispositivo, en la carpeta que elijas; si ya usas Obsidian, puede ser la misma.</p><p>Para que no acaben en ninguna nube, elige una carpeta que no esté sincronizada con Drive, OneDrive, iCloud o Dropbox. En Windows y Mac, «Documentos» y «Escritorio» a menudo lo están.</p><div class="fila">${h ? `<button class="btn primary" id="abrir">Abrir «${esc(h.name)}»</button><button class="btn" id="elegir">Elegir otra carpeta</button>` : '<button class="btn primary" id="elegir">Elegir carpeta</button>'}</div></div>`;
+    v.innerHTML = `<div class="hero"><h2>Tus conceptos, relacionados</h2><p>Notas en archivos Markdown que se enlazan entre sí, con un mapa por nota y otro de todas. Los archivos se quedan en tu dispositivo, en la carpeta que elijas; si ya usas Obsidian, puede ser la misma.</p><p>Para que no acaben en ninguna nube, elige una carpeta que no esté sincronizada con Drive, OneDrive, iCloud o Dropbox. En Windows y Mac, «Documentos» y «Escritorio» a menudo lo están.</p>${h ? '<p>Toca donde quieras y acepta el permiso para abrir tu carpeta.</p>' : ''}<div class="fila">${h ? `<button class="btn primary" id="abrir">Abrir «${esc(h.name)}»</button><button class="btn" id="elegir">Elegir otra carpeta</button>` : '<button class="btn primary" id="elegir">Elegir carpeta</button>'}</div></div>`;
     $('#elegir').onclick = pickRoot;
-    if (h) $('#abrir').onclick = async () => { try { if (await permiso(h, true)) await abre(h, true); else setStatus('Sin permiso no puedo leer la carpeta. Vuelve a pulsar y acepta.', true); } catch (e) { setStatus('No se pudo abrir la carpeta: ' + e.message, true); } };
+    if (!h) return;
+    const abrir = $('#abrir').onclick = async () => { try { if (await permiso(h, true)) await abre(h, true); else setStatus('Sin permiso no puedo leer la carpeta. Vuelve a pulsar y acepta.', true); } catch (e) { setStatus('No se pudo abrir la carpeta: ' + e.message, true); } };
+    alTocar = e => { if (!e.target.closest('#abrir')) abrir(); };
   }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // La insignia enseña la versión de ESTA pantalla; si hay otra descargada, se ofrece. No entra hasta pulsar.

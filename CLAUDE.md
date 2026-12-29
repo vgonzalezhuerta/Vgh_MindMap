@@ -34,6 +34,8 @@ Sin backend, sin build.
 - **Markdown** — `bloques()` y `linea()`. Todo el texto pasa por `esc()`; el HTML de las notas no se interpreta.
 - **Disco** — toda operación va por `enCola()`, en serie. No llamar a `enCola` desde dentro de la cola (se bloquea).
   `escribeNota()` detecta cambios externos comparando con `n.base`.
+- **Permiso** — solo se puede pedir tras un gesto: `alTocar` guarda lo que hará el próximo toque (abrir la carpeta, o releerla si el
+  navegador retiró el permiso en segundo plano).
 - **Primera lectura** — `cargaPrimera()` crea todas las notas con `falta: true` (sin texto), pinta y las va rellenando con la cola
   ocupada; `leeYa()` adelanta una. No escribir nunca una nota con `falta`. `turno` descarta la lectura si se cambia de carpeta.
 - **Renombrar** — `renombra()` y `renombraCarpeta()` mueven en disco; `traslada()` apunta el destino de cada enlace,
