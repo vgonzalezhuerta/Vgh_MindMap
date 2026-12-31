@@ -234,7 +234,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
   // Lo que otra app guarda en una carpeta «.adjuntos» (Casas, por ejemplo) no sale en la lista ni en los mapas, pero sus fotos sí se ven en las notas.
   let ocultos = new Map(); const hAdj = r => adjuntos.get(r) || ocultos.get(r);
-  const VERSION = 'mindmap-v22'; // la misma que en sw.js
+  const VERSION = 'mindmap-v23'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -624,7 +624,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       $('#titulo').textContent = document.title = root.name;
       const st = history.state && history.state.mm ? history.state : { vista: 'lista', ruta: ls('ultima') };
       pos = st.v === root.name && st.pos || 0; tope = Math.max(pos, +(sesion() || 0)); if (!pos) tope = st.v === root.name ? tope : 0;
-      aplica(st); history.replaceState(estado(), ''); pintaIr(); abreDeFuera();
+      aplica(st); history.replaceState(estado(), ''); pintaIr(); abreDeFuera(); recogeCompartido();
     };
     const c = cargando = enCola(() => t === turno && cargaPrimera(muestra));
     try { await c; } catch (e) { if (t !== turno) return; if (!vista1) root = null; setSync(''); setStatus('No se pudo leer la carpeta: ' + e.message, true); return; } finally { if (cargando === c) cargando = null; }
@@ -1720,6 +1720,35 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (n.falta) await leeYa(n); let k; const baja = () => { if (i >= 0 && n === actual && vista === 'nota' && (k === undefined || k === sec)) k = irA(n, d.slice(i + 1), true); }; baja();
     if (cargando) { await cargando.catch(() => { }); setTimeout(baja); } // al acabar de leer se repinta la nota y vuelve arriba
   }
+  // Lo compartido desde otra app lo deja sw.js en una caché; no se quita de ella hasta que la nota está en el disco o se descarta.
+  async function compartidas() { // → [{quita, nombre, texto}], de la más antigua a la más nueva
+    const h = /^#compartir=(vacio|error)$/.exec(location.hash); if (h) { history.replaceState(history.state, '', location.pathname + location.search); setStatus(h[1] === 'vacio' ? 'Lo que has compartido no tiene texto.' : 'No se pudo recibir lo que has compartido. Vuelve a intentarlo.', true); }
+    if (!('caches' in window)) return []; const c = await caches.open('mindmap-compartido'), l = [], malos = [];
+    for (const k of (await c.keys()).sort((a, b) => a.url < b.url ? -1 : 1)) {
+      const d = await (await c.match(k)).json(), quita = () => c.delete(k); if (d.malo) { malos.push(d.archivo); await quita(); continue; }
+      const t = plano(d.texto), cab = /^#\s+(.+)$/m.exec(t), h1 = cab ? limpiaNom(cab[1]) : ''; let n = d.archivo ? d.archivo.replace(/\.[^.]+$/, '') : d.titulo || h1 || (t.trim().split('\n')[0] || '').slice(0, 60);
+      n = /[^\s.@]/.test(n) ? limpiaNom(n) : 'Nota compartida'; if (d.archivo && h1 && clave(n.replace(/_/g, ' ').replace(/ ?\(\d+\)$/, '')) === clave(h1)) n = h1; // «Mi_nota (1).md», como lo dejan algunas descargas
+      l.push({ quita, nombre: n, texto: t, crlf: d.texto.includes('\r\n') });
+    }
+    if (malos.length) setStatus(`Solo se pueden añadir notas de texto (.md o .txt). No se ha añadido: ${malos.join(', ')}`, true); return l;
+  }
+  let recogiendo = false;
+  async function recogeCompartido() {
+    if (recogiendo) return; recogiendo = true;
+    try { for (const x of await compartidas()) if (!await pideCompartida(x)) break; } catch (e) { setStatus('No se pudo leer lo que has compartido: ' + e.message, true); } finally { recogiendo = false; }
+  }
+  function pideCompartida(x) { // → false si se cierra sin decidir: se vuelve a ofrecer al abrir la app
+    return new Promise(sigue => {
+      let hecho = false; const d = dialogo(`<h2>Añadir nota compartida</h2>${campoRuta(x.nombre)}<pre style="max-height:30vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.texto.slice(0, 1500))}${x.texto.length > 1500 ? '…' : ''}</pre><div class="fila"><button type="button" class="btn" id="d-des">Descartar</button><button class="btn primary">Añadir</button></div>`);
+      d.addEventListener('close', () => sigue(hecho)); d.querySelector('#d-des').onclick = async () => { hecho = true; await x.quita(); d.close(); };
+      d.alEnviar(async () => {
+        const ruta = rutaValida(d.querySelector('#d-r').value); let n = porClave.get(clave(sinMd(ruta))); if (n && n.falta) await leeYa(n);
+        if (!n || n.falta || n.txt !== x.texto) { n = crea(ruta); n.crlf = x.crlf; cambia(n, x.texto); } // si ya está igual, es que se guardó y no dio tiempo a quitarla
+        hecho = true; $('#q').value = ''; guarda(n).then(() => { if (!n.sucio) return x.quita(); }).catch(() => { });
+        return () => ve({ vista: 'nota', ruta: n.ruta, modo: 'leer' });
+      });
+    });
+  }
   addEventListener('hashchange', () => { if (root && !$('#app').hidden) abreDeFuera(true); });
   async function clicLectura(e) {
     if (e.target.closest('.zona-d')) return;
@@ -2156,6 +2185,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       if (!n.m) x.focus();
     }
     lista();
+    compartidas().then(async l => { let i = 0; for (const c of l) { const m = Date.now() + i++; if (pon(m.toString(36), { t: c.nombre, x: c.texto, m, g: 0 })) await c.quita(); } if (l.length) { lista(); flash(l.length > 1 ? 'Notas compartidas añadidas.' : 'Nota compartida añadida.'); } }).catch(e => setStatus('No se pudo leer lo que has compartido: ' + e.message, true));
   }
 
   /* ---------- arranque ---------- */

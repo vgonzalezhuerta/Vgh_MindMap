@@ -61,6 +61,8 @@ Sin backend, sin build.
 - **Carpetas ocultas** — lo que empieza por punto no se lee, salvo `.adjuntos/` (`ocultos`, `oculto()`), donde Casas guarda sus fotos:
   se ven en las notas y en ningún otro sitio. La papelera es `.papelera/`; `esPap()` reconoce también la de antes.
 - **Abrir desde otra app** — `abreDeFuera()` atiende `#abre=Nota#Sección` (lo usa GlobalManager). No pasarlo a `?…`: iría al servidor.
+- **Compartir desde otra app** — `share_target` del manifiesto → `recibe()` en `sw.js` (nunca pasa a la red) → caché `mindmap-compartido` →
+  `recogeCompartido()`. No se quita de la caché hasta que la nota está en el disco.
 - **Archivo** — `archiva()` archiva o recupera según `esArch()`; la ruta original es la de dentro de `archived/`.
 - **Modo básico** — `basico()` sustituye a la app si no hay `showDirectoryPicker`. Borradores en `localStorage` (`mm.basico.*`); solo
   JS y CSS que entienda Chrome 101.

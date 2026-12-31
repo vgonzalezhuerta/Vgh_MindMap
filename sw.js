@@ -1,5 +1,5 @@
 // Sube VERSION en cada cambio de la app, aquí y en index.html (tienen que coincidir): si difieren, la app ofrece «Actualizar».
-const VERSION = 'mindmap-v22';
+const VERSION = 'mindmap-v23';
 // Caché aparte para el editor de diagramas: es grande y solo cambia cuando se actualiza draw.io.
 const DRAWIO = 'mindmap-drawio-33.0.7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icono-fuente.svg', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png'];
@@ -10,6 +10,8 @@ const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icono-fuente.svg', '
 const MARCA = 'mindmap-elegida';
 async function lee() { const r = await (await caches.open(MARCA)).match('elegida'); return r ? r.text() : null; }
 async function elige(v) { await (await caches.open(MARCA)).put('elegida', new Response(v)); }
+// Lo que otra app comparte con esta espera aquí, dentro del dispositivo, hasta que la app lo guarda como nota o se descarta.
+const COMPARTIDO = 'mindmap-compartido';
 async function elegida() { const v = await lee(); return v && await caches.has(v) ? v : VERSION; }
 
 self.addEventListener('install', e => {
@@ -22,15 +24,29 @@ self.addEventListener('install', e => {
 // Solo borra sus propias cachés: en GitHub Pages el origen se comparte con otras apps.
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const v = await elegida(), deja = [MARCA, VERSION, v];
+    const v = await elegida(), deja = [MARCA, COMPARTIDO, VERSION, v];
     await Promise.all((await caches.keys()).filter(k => k.startsWith('mindmap-') && !deja.includes(k) && k !== DRAWIO).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
 
+// Compartir llega como un envío (POST) a «compartir». Se atiende siempre aquí y nunca se pasa a la red, tampoco si falla.
+async function recibe(req) {
+  const va = h => Response.redirect(new URL('./' + h, self.registration.scope).href, 303);
+  try {
+    const d = await req.formData(), t = k => String(d.get(k) || '').trim(), l = [];
+    for (const f of d.getAll('archivos')) if (typeof f !== 'string') l.push(/\.(md|markdown|txt)$/i.test(f.name) || /^text\//.test(f.type) ? { archivo: f.name, texto: await f.text() } : { archivo: f.name, malo: true });
+    if (!l.length) { const x = t('texto'), u = t('url'), texto = [x, x.includes(u) ? '' : u].filter(Boolean).join('\n\n'); if (texto || t('titulo')) l.push({ titulo: t('titulo'), texto }); }
+    const c = await caches.open(COMPARTIDO), ya = Date.now();
+    for (let i = 0; i < l.length; i++) await c.put(`compartido/${ya}-${String(i).padStart(4, '0')}`, new Response(JSON.stringify(l[i])));
+    return va(l.length ? '' : '#compartir=vacio');
+  } catch (x) { return va('#compartir=error'); }
+}
+
 // Caché primero, y solo la de la versión elegida: lo publicado después no entra por aquí. La red queda para lo que falte.
 self.addEventListener('fetch', e => {
   const req = e.request;
+  if (req.method === 'POST' && req.url.split(/[?#]/)[0] === new URL('compartir', self.registration.scope).href) return e.respondWith(recibe(req));
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.url.startsWith(new URL('drawio/', self.registration.scope).href)) {
     e.respondWith(caches.open(DRAWIO).then(async c => {

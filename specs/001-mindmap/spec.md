@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13 y 19–25 implementadas (versión `mindmap-v21`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13 y 19–26 implementadas (versión `mindmap-v23`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -454,7 +454,29 @@ y comprobar que los archivos quedan idénticos.
 
 ---
 
+### User Story 26 - Añadir una nota con «Compartir» (Priority: P1) ✅
+
+Desde otra app de Android comparto un archivo `.md` o un texto con MindMap y queda como nota en mi carpeta, sin moverlo a mano.
+
+**Independent Test**: Con la app instalada, compartir un `.md` inventado, confirmar el nombre y comprobar que el archivo está en la carpeta con el
+mismo contenido y que la nota se abre.
+
+**Acceptance Scenarios**:
+
+1. **Given** la app instalada en Android, **When** comparto un `.md` o `.txt` y elijo MindMap, **Then** veo el nombre propuesto y el texto, y al
+   pulsar «Añadir» se guarda y se abre.
+2. **Given** comparto un texto o un enlace, **Then** el nombre sale del título o de la primera línea y puedo cambiarlo, también para ponerla en una carpeta.
+3. **Given** ya hay una nota con ese nombre, **Then** la app lo dice y no la sobrescribe.
+4. **Given** el navegador pide permiso para la carpeta, o cierro sin decidir, **Then** lo compartido espera y se vuelve a ofrecer; «Descartar» lo quita.
+5. **Given** el modo básico, **Then** lo compartido queda como borrador.
+
+---
+
 ### Edge Cases
+
+- Compartir algo que no es texto: se explica y no se añade. Varios archivos a la vez: se ofrecen de uno en uno.
+- Se borran los datos del sitio con la app aún instalada: hasta abrirla otra vez no hay service worker, y Android mandaría lo compartido al servidor de
+  la página. La app no puede evitarlo; el README pide abrirla antes de compartir.
 
 - Mover una sección: si en el destino ya hay otra con ese nombre, no se mueve y se explica. Las notas al pie que usa van con ella. Si falla el
   guardado a medias, la sección queda repetida, nunca perdida.
@@ -531,6 +553,8 @@ y comprobar que los archivos quedan idénticos.
   llevando al mismo contenido y las notas originales MUST NOT quitarse hasta haber guardado su copia en `.papelera/` y el documento.
 - **FR-053**: Los usuarios MUST poder mover una sección a otra nota, existente o nueva, con sus enlaces corregidos y opción de deshacer. La app MUST
   guardar el destino antes de quitarla del origen.
+- **FR-054**: La app MUST recibir archivos `.md` y `.txt`, textos y enlaces desde «Compartir» de Android y guardarlos como nota tras confirmar el nombre,
+  sin sobrescribir otra. Lo recibido MUST atenderse en el dispositivo, sin pasarlo a la red, y conservarse hasta estar en el disco o descartarse.
 - **FR-049**: La app MUST abrir la nota y sección indicadas en `#abre=`. El nombre MUST ir solo en esa parte de la dirección, que el
   navegador no envía al servidor.
 
@@ -644,7 +668,7 @@ y comprobar que los archivos quedan idénticos.
 
 ## Assumptions
 
-- Una sola persona usa la app en sus propios dispositivos; no hay cuentas ni compartición.
+- Una sola persona usa la app en sus propios dispositivos; no hay cuentas ni compartición entre personas.
 - La app es una sola página sin servidor propio, publicada en GitHub Pages; los navegadores soportados son Chrome y
   Edge, por el acceso a carpetas del dispositivo.
 - Sin nube no hay copia de seguridad: las copias de la carpeta son responsabilidad del usuario.

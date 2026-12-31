@@ -56,6 +56,10 @@ copia: haz tú copias de la carpeta.
   dispositivo; funciona sin conexión después de abrirlo una vez.
 - **Enlaces dentro de un diagrama**: selecciona una forma, pulsa **🔗 Enlazar** y elige una nota, un archivo o una
   dirección web. Al leer, esa forma se abre con un toque; cuentan en el mapa y se corrigen al renombrar o mover.
+- **Compartir con MindMap** (Android, con la app instalada): en otra app, pulsa **Compartir** → **MindMap** con un archivo `.md` o `.txt`,
+  un texto o un enlace. Confirma el nombre y se añade a tu carpeta. Si MindMap no sale en el menú,
+  desinstálala y vuelve a instalarla desde Chrome, sin borrar los datos del sitio. Si alguna vez los borras, abre la app una vez antes de
+  compartir: hasta entonces no puede interceptar lo compartido y Android lo enviaría al servidor de la página.
 - **+** crea notas, diagramas, interfaces y carpetas.
 - **Imágenes y adjuntos** de la carpeta: `![[foto.png]]`, `[[documento.pdf]]`.
 - **Mapa de la nota**: sus relaciones hasta distancia 1, 2 o 3, con la lista de notas que la enlazan debajo.
