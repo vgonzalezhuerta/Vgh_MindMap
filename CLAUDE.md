@@ -71,6 +71,8 @@ Sin backend, sin build.
   llamar a `ponTexto()`. `renombraSec()` corrige los enlaces. En los mapas son nodos `s:ruta#clave` con `sec`; su `nota` es la que las contiene.
 - **Carpeta → documento** — `unifica()` lo calcula sin tocar nada (compone dos veces: la primera, para saber dónde cae cada encabezado) y `une1()`
   escribe: copia en la papelera, documento, enlaces de fuera y, al final, borra las notas. `cadena()` resuelve anclas `#Uno#Dos`.
+- **Juntar el diario** — `periodos()` (meses y años acabados con notas del día), `planDiario()` (qué va en cada sección) y `une1()` con ese plan.
+  Nunca solo: lo pide el usuario con el botón de la lista.
 - **Mover sección** — `mudaSec()`, también con dos pasadas; guarda el destino antes que el origen. Comparte con `unifica()` `apunta()` (reescribe un
   enlace) y `anclaCorta()`. `destinoSec()` interpreta el destino escrito.
 - **Navegación** — `ve()` apila en el historial; `aplica()` pinta un estado. Así funciona «atrás» en Android y los botones ← →

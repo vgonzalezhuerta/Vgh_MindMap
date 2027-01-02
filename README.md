@@ -78,6 +78,8 @@ copia: haz tú copias de la carpeta.
 - **Filtros del mapa global**: ocultar carpetas, pedir o quitar etiquetas, un mínimo de relaciones y mostrar o no los
   conceptos sin crear, las notas sueltas y las etiquetas.
 - **Nota de hoy** (Alt+H): abre o crea `Notas diarias/AAAA-MM-DD.md`; la carpeta se cambia en ⚙.
+- **Juntar el diario**: al acabar un mes aparece **📅 Juntar diario** en la lista. Une sus notas en `2027-01.md`, con una sección por día; al
+  acabar el año, los meses y los días sueltos pasan a `2027.md`. Los enlaces se corrigen y las notas originales van a `.papelera/`.
 - **Etiquetas**: «+ Etiqueta» bajo el título, ⋯ en la lista o `#así` en el texto. Se guardan como en Obsidian (propiedad
   `tags`); con `/` se hacen subetiquetas.
 - **Mover**: arrastra notas, adjuntos o carpetas en la lista (en el móvil, mantén pulsado y arrastra) o usa ⋯.

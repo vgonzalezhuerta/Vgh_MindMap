@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13 y 19–26 implementadas (versión `mindmap-v23`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13 y 19–27 implementadas (versión `mindmap-v24`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -472,7 +472,29 @@ mismo contenido y que la nota se abre.
 
 ---
 
+### User Story 27 - Juntar el diario por meses y años (Priority: P2) ✅
+
+Con el tiempo se acumulan muchas notas del día. Al acabar un mes quiero tenerlas en un solo documento (`2027-01`) con los días como secciones, y al
+acabar el año, todo en uno (`2027`).
+
+**Independent Test**: Con notas del día inventadas de meses y años anteriores, enlazadas desde otra nota, juntarlas y comprobar las secciones, los
+enlaces y las copias de la papelera.
+
+**Acceptance Scenarios**:
+
+1. **Given** notas del día de un mes acabado del año en curso, **Then** la lista ofrece «📅 Juntar diario»; al confirmar, pasan a `AAAA-MM.md`, en la
+   carpeta del diario, con una sección `##` por día en orden.
+2. **Given** un año acabado, **Then** sus meses ya juntados y sus días sueltos pasan a `AAAA.md`: una sección `##` por mes y dentro los días, `###`.
+3. **Given** varios periodos pendientes, **Then** elijo cuáles junto. El mes en curso nunca se ofrece.
+4. **Given** enlaces a esos días o meses, **Then** llevan a su sección. Las notas originales quedan en `.papelera/`.
+5. **Given** no lo pido, **Then** no se junta nada.
+
+---
+
 ### Edge Cases
+
+- Juntar el diario: si el documento del mes o del año ya existe, se conserva y lo nuevo se añade al final. Solo cuentan las notas que están
+  directamente en la carpeta del diario y se llaman exactamente `AAAA-MM-DD` o `AAAA-MM`; las copias «(conflicto …)» no se tocan.
 
 - Compartir algo que no es texto: se explica y no se añade. Varios archivos a la vez: se ofrecen de uno en uno.
 - Se borran los datos del sitio con la app aún instalada: hasta abrirla otra vez no hay service worker, y Android mandaría lo compartido al servidor de
@@ -590,6 +612,8 @@ mismo contenido y que la nota se abre.
 - **FR-023**: Borrar MUST mover a `.papelera/`, avisar de cuántas notas enlazan lo borrado y permitir deshacer.
 - **FR-024**: Archivar MUST mover a `archived/` con la misma estructura, sacarlo del mapa y mantener los enlaces.
 - **FR-025**: La app MUST ofrecer «Nota de hoy» (Alt+H) en una carpeta de diario configurable.
+- **FR-055**: La app MUST ofrecer juntar las notas del día de cada mes acabado en `AAAA-MM` y las de cada año acabado en `AAAA`, con los enlaces
+  corregidos y copia en `.papelera/`. MUST NOT hacerlo sin que el usuario lo confirme.
 - **FR-026**: Cada carpeta MUST poder tener su nota de carpeta, que se renombra con ella.
 - **FR-027**: Los usuarios MUST poder añadir, nombrar y quitar carpetas del dispositivo y enlazarlas con `@Nombre`.
 

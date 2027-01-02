@@ -51,7 +51,7 @@ header h1{font-size:1.05rem;margin:0;white-space:nowrap;overflow:hidden;text-ove
 .seg button{border:0;background:none;padding:6px 11px;font-size:.86rem;font-weight:600;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--fg)}
 #q{flex:1;width:auto}
-#lista .cab #q{flex:1 0 calc(100% - 130px);min-width:0}#hoy{flex:1 0 100%}
+#lista .cab #q{flex:1 0 calc(100% - 130px);min-width:0}#hoy,#juntar{flex:1 0 100%}
 input[type=search],.field input,.field select{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
 .hint{color:var(--muted);font-size:.85rem}
 .hero{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:540px;margin:8vh auto;display:flex;flex-direction:column;gap:12px}
@@ -182,7 +182,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 <main id="inicio"></main>
 <div id="app" data-vista="lista" data-modo="leer" hidden>
   <section id="lista" aria-label="Notas">
-    <div class="cab"><input type="search" id="q" placeholder="Buscar texto o #etiqueta" aria-label="Buscar"><button class="btn primary ico" id="nueva" aria-label="Crear" title="Crear nota, diagrama o carpeta">+</button><button class="btn ico" id="nuevacar" aria-label="Nueva carpeta" title="Nueva carpeta">📁+</button><button class="btn" id="hoy" title="Abrir o crear la nota de hoy (Alt+H)">Nota de hoy</button></div>
+    <div class="cab"><input type="search" id="q" placeholder="Buscar texto o #etiqueta" aria-label="Buscar"><button class="btn primary ico" id="nueva" aria-label="Crear" title="Crear nota, diagrama o carpeta">+</button><button class="btn ico" id="nuevacar" aria-label="Nueva carpeta" title="Nueva carpeta">📁+</button><button class="btn" id="hoy" title="Abrir o crear la nota de hoy (Alt+H)">Nota de hoy</button><button class="btn ico" id="juntar" hidden></button></div>
     <nav id="arbol"></nav>
   </section>
   <section id="nota" aria-label="Nota"></section>
@@ -234,7 +234,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
   // Lo que otra app guarda en una carpeta «.adjuntos» (Casas, por ejemplo) no sale en la lista ni en los mapas, pero sus fotos sí se ven en las notas.
   let ocultos = new Map(); const hAdj = r => adjuntos.get(r) || ocultos.get(r);
-  const VERSION = 'mindmap-v23'; // la misma que en sw.js
+  const VERSION = 'mindmap-v24'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -1134,9 +1134,10 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   // Cada nota pasa a ser una sección con su nombre y sus encabezados bajan de nivel; una subcarpeta es una sección que contiene las suyas, tras las notas
   // sueltas: así, con nombres repetidos, un enlace corto lleva a la de más arriba.
   // Calcula el resultado sin cambiar nada: {doc, suyas, otras: nota de fuera → texto nuevo, dgs: enlaces de diagramas, sitio: nota → su encabezado, hondas}.
-  function unifica(c, ruta) {
-    const suyas = [...notas.values()].filter(n => n.ruta.startsWith(c + '/')), S = new Set(suyas), partes = []; let hondas = 0;
-    (function baja(d, nivel, t) {
+  // `plan` ({suyas, partes}) sirve para unir otras notas que no son una carpeta entera: lo usa el diario.
+  function unifica(c, ruta, plan) {
+    const suyas = plan ? plan.suyas : [...notas.values()].filter(n => n.ruta.startsWith(c + '/')), S = new Set(suyas), partes = plan ? plan.partes : []; let hondas = 0;
+    if (!plan) (function baja(d, nivel, t) {
       const n = notaDeCar(d), ya = new Set(n ? n.cabs.filter(x => x !== n.titulo).map(x => x.k) : []), libre = x => { let y = x, i = 1; while (ya.has(claveSec(y))) y = `${x} ${++i}`; ya.add(claveSec(y)); return y; };
       partes.push({ n, nivel, t, car: d }); const pre = d + '/', dentro = suyas.filter(x => x.ruta.startsWith(pre) && x !== n);
       const subs = new Set(dentro.map(x => x.ruta.slice(pre.length)).filter(x => x.includes('/')).map(x => x.split('/')[0]));
@@ -1197,14 +1198,14 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       return { doc, suyas, otras, dgs, sitio, hondas };
     } finally { notas = era; indexa(); }
   }
-  function une1(c, ruta) { // → {doc, k: notas de fuera corregidas}
+  function une1(c, ruta, planea) { // → {doc, k: notas de fuera corregidas}; `planea` da el plan con las notas recién leídas
     return enCola(async () => {
-      for (const n of [...notas.values()]) await escribeNota(n); await carga();
-      const otra = porClave.get(clave(sinMd(ruta))); if (otra && !otra.ruta.startsWith(c + '/')) throw new Error('Ya hay una nota con ese nombre.');
+      for (const n of [...notas.values()]) await escribeNota(n); await carga(); const plan = planea && planea();
+      const otra = porClave.get(clave(sinMd(ruta))); if (otra && !(plan ? plan.suyas.includes(otra) : otra.ruta.startsWith(c + '/'))) throw new Error('Ya hay una nota con ese nombre.');
       if (otra) ruta = otra.ruta; else if (await leeSiHay(ruta)) throw new Error('Ya hay un archivo con ese nombre en la carpeta; relee la carpeta.');
-      const u = unifica(c, ruta), { doc, suyas, otras } = u, antes = new Map([...suyas, ...otras.keys()].map(n => [n, n.txt])), disco = (n, t) => n.crlf ? t.replace(/\n/g, '\r\n') : t;
+      const u = unifica(c, ruta, plan), { doc, suyas, otras } = u, antes = new Map([...suyas, ...otras.keys()].map(n => [n, n.txt])), disco = (n, t) => n.crlf ? t.replace(/\n/g, '\r\n') : t;
       if (!suyas.length) throw new Error('La carpeta ya no tiene notas.');
-      const pap = `${papDe(c)}/${base(c)} (${marcaHora()})`; for (const n of suyas) await escribe(pap + n.ruta.slice(c.length), disco(n, n.txt));
+      const pap = `${papDe(plan ? ruta : c)}/${plan ? sinMd(base(ruta)) : base(c)} (${marcaHora()})`; for (const n of suyas) await escribe(pap + (plan ? '/' + base(n.ruta) : n.ruta.slice(c.length)), disco(n, n.txt));
       const vuelve = async () => { if (otra) otra.mod = (await escribe(ruta, disco(otra, otra.txt))).lastModified; else await borraArchivo(ruta); };
       try { doc.mod = (await escribe(ruta, disco(doc, doc.txt))).lastModified; if ([...antes].some(([n, t]) => n.txt !== t)) throw new Error('Alguna nota ha cambiado mientras tanto; vuelve a intentarlo.'); }
       catch (e) { await vuelve().catch(() => { }); throw e; }
@@ -1230,6 +1231,41 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
       return () => { ve({ vista: 'nota', ruta: doc.ruta, sec: actual === doc ? sec : null }); if (!hayError()) flash(`${nn === 1 ? '1 nota unida' : nn + ' notas unidas'} en «${nombre(doc)}»${k ? `; enlaces corregidos en ${k} ${k === 1 ? 'nota' : 'notas'} de fuera` : ''}.`); };
     });
   }
+
+  /* ---------- juntar el diario ---------- */
+  // Las notas del día de un mes acabado pasan a AAAA-MM y las de un año acabado (días sueltos y meses ya juntados), a AAAA. Solo si el usuario lo pide.
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const nomPer = p => p.length === 4 ? 'Año ' + p : `${MESES[+p.slice(5) - 1][0].toUpperCase() + MESES[+p.slice(5) - 1].slice(1)} de ${p.slice(0, 4)}`;
+  function periodos() { // → Map periodo → {dias, meses}, del más antiguo al más nuevo
+    const c = clave(carpetaDiario()), hoy = dia(), r = new Map(), mete = (p, k, n) => { if (!r.has(p)) r.set(p, { dias: [], meses: [] }); r.get(p)[k].push(n); };
+    for (const n of notas.values()) {
+      if (clave(carpetaDe(n.ruta)) !== c) continue; const m = /^(\d{4})-(0[1-9]|1[0-2])(-(?:0[1-9]|[12]\d|3[01]))?$/.exec(nombre(n)); if (!m) continue;
+      const mes = m[1] + '-' + m[2]; if (m[1] < hoy.slice(0, 4)) mete(m[1], m[3] ? 'dias' : 'meses', n); else if (m[3] && mes < hoy.slice(0, 7)) mete(mes, 'dias', n);
+    }
+    return new Map([...r].sort((a, b) => a[0] < b[0] ? -1 : 1));
+  }
+  function planDiario(p) { // lo que ya hubiera en el documento va al principio, tal cual
+    const q = periodos().get(p); if (!q) throw new Error(`«${p}» ya no tiene notas que juntar.`);
+    const por = (a, b) => nombre(a) < nombre(b) ? -1 : 1, c = carpetaDe([...q.meses, ...q.dias][0].ruta), ya = porClave.get(clave((c ? c + '/' : '') + p)) || null, partes = [{ n: ya, nivel: 1, t: p }];
+    const pon = (dentro, n, nivel, t) => { const v = new Set((dentro ? dentro.cabs : []).map(x => x.k)); let y = t, i = 1; while (v.has(claveSec(y))) y = `${t} ${++i}`; partes.push({ n, nivel, t: y }); };
+    if (p.length === 7) for (const n of q.dias.sort(por)) pon(ya, n, 2, nombre(n));
+    else for (const mes of [...new Set([...q.meses, ...q.dias].map(n => nombre(n).slice(0, 7)))].sort()) {
+      const m = q.meses.find(n => nombre(n) === mes) || null; pon(ya, m, 2, mes); for (const n of q.dias.filter(n => nombre(n).startsWith(mes)).sort(por)) pon(m, n, 3, nombre(n));
+    }
+    return { suyas: partes.map(x => x.n).filter(Boolean), partes, ruta: (c ? c + '/' : '') + p + '.md' };
+  }
+  function pintaJuntar() { const k = periodos().size; $('#juntar').hidden = !k; $('#juntar').textContent = `📅 Juntar diario · ${k}`; $('#juntar').title = 'Unir las notas del día de los meses y años que ya han acabado'; }
+  function pideJuntar() {
+    if (cargando) return trasCarga(pideJuntar); const l = [...periodos()]; if (!l.length) return pintaJuntar();
+    const cu = ({ dias: d, meses: m }) => [m.length && (m.length === 1 ? '1 mes' : m.length + ' meses'), d.length && (d.length === 1 ? '1 día' : d.length + ' días')].filter(Boolean).join(' y ');
+    const d = dialogo(`<h2>Juntar el diario</h2><p>Las notas del día de cada periodo acabado pasan a un solo archivo, con una sección por día. En un año, los días van dentro de su mes.</p>${l.map(([p, q]) => `<label class="check"><input type="checkbox" data-p="${p}" checked> <span>${nomPer(p)} → <b>${p}</b> · ${cu(q)}</span></label>`).join('')}<p class="hint" style="margin-top:8px">Los enlaces se corrigen solos. Las notas originales quedan en <code>.papelera</code>.</p><div class="fila"><button type="button" class="btn" data-no>Cancelar</button><button class="btn primary">Juntar</button></div>`);
+    d.alEnviar(async () => {
+      const si = [...d.querySelectorAll('[data-p]:checked')].map(x => x.dataset.p).filter(p => periodos().has(p)); if (!si.length) throw new Error('Elige al menos un periodo.');
+      if (hayError()) setStatus(''); let doc, k = 0; try { for (const p of si) { const r = await une1('', planDiario(p).ruta, () => planDiario(p)); doc = r.doc; k += r.k; } } catch (e) { pinta(true); throw e; }
+      return () => { ve({ vista: 'nota', ruta: doc.ruta, sec: actual === doc ? sec : null }); if (!hayError()) flash(`Diario juntado en ${si.map(p => `«${p}»`).join(', ')}${k ? `; enlaces corregidos en ${k} ${k === 1 ? 'nota' : 'notas'}` : ''}.`); };
+    });
+  }
+  $('#juntar').onclick = pideJuntar;
 
   /* ---------- mover ---------- */
   // q: {t: 'n' nota | 'a' adjunto | 'c' carpeta, r: ruta}
@@ -1610,7 +1646,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   function alternaSecs(n) { const l = lsJson('secciones', []).filter(x => x !== n.ruta && notas.has(x)), ab = abreSecs(n); if (!ab) l.push(n.ruta); plegada = ab && n === actual ? n : null; ls('secciones', JSON.stringify(l)); pintaLista(); }
   const filaSec = (n, s) => `<div class="fd">${item(n, '', s)}<button data-ns="${esc(s.k)}" data-de="${esc(n.ruta)}" aria-label="Opciones de la sección ${esc(s.t)}" title="Renombrar, mover o borrar">⋯</button></div>`;
   const listaSecs = n => `<div class="subs">${n.secs.map(s => filaSec(n, s)).join('')}</div>`;
-  function pintaLista() { if (plegada && plegada !== actual) plegada = null; if (!haySucias() && / notas$/.test($('#sync').textContent)) setSync(`${activas()} notas`);
+  function pintaLista() { pintaJuntar(); if (plegada && plegada !== actual) plegada = null; if (!haySucias() && / notas$/.test($('#sync').textContent)) setSync(`${activas()} notas`);
     const q = $('#q').value.trim(), ar = $('#arbol'), y = ar.scrollTop, todas = [...notas.values()].sort((a, b) => orden(nombre(a), nombre(b)));
     if (!todas.length && !adjuntos.size && !dirs.size && !montes.length) ar.innerHTML = '<p class="hint" style="padding:10px">Esta carpeta no tiene notas todavía. Pulsa <b>+</b> para crear la primera y enlaza conceptos escribiendo <code>[[Nombre]]</code>.</p>';
     else if (q) {
