@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Historias 1–13 y 19–27 implementadas (versión `mindmap-v24`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
+**Status**: Historias 1–13 y 19–27 implementadas (versión `mindmap-v25`; las 1–13 se especificaron a partir del código de `mindmap-v13`); historias 14–18
 (asistente de IA local) en borrador, pendientes de plan.
 
 **App**: este repositorio, <https://github.com/vgonzalezhuerta/Vgh_MindMap> (submódulo `Apps/Vgh_MindMap` de VGH_General)
@@ -229,6 +229,8 @@ siendo editable, y sus formas pueden enlazar a notas.
 
 1. **Given** he pasado por varias notas y mapas, **When** pulso ← / → (o Alt+← / Alt+→, o «atrás» en Android),
    **Then** recorro ese historial, aunque alguna nota se haya renombrado.
+2. **Given** estoy en una nota o en un mapa, **When** pulso 🏠, **Then** veo la lista de todas las notas desde el principio, sin búsqueda; «atrás» me
+   devuelve a donde estaba.
 
 ---
 

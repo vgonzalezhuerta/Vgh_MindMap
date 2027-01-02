@@ -68,6 +68,7 @@ copia: haz tú copias de la carpeta.
 - **Niveles** (junto a «Libre», en los dos mapas): la nota en el centro y un anillo por nivel. Arriba, su carpeta y las
   notas que la enlazan; abajo, lo que contiene o enlaza; a los lados, las que se enlazan mutuamente. Si algo ya cuelga de
   una carpeta enlazada, va un anillo más afuera y el enlace directo se ve discontinuo.
+- **🏠**, arriba, vuelve a la lista de todas las notas desde cualquier sitio y quita la búsqueda.
 - **← y →** recorren las notas y mapas por los que has pasado (también Alt+← y Alt+→).
 - **Notas de carpeta**: 📝 junto a cada carpeta abre (o crea) su nota, `Física/Física.md`. Se enlaza con `[[Física]]`,
   cambia de nombre con la carpeta y en el mapa puede unirse a las notas que contiene (**Filtros**).

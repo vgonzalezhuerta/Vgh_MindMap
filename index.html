@@ -174,7 +174,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
 </style>
 </head>
 <body>
-<header><span class="ir" id="ir" hidden><button class="btn ico" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><button class="btn ico" data-ir="1" aria-label="Adelante" title="Adelante" disabled>→</button></span><h1 id="titulo">MindMap</h1><span id="sync"></span>
+<header><span class="ir" id="ir" hidden><button class="btn ico" data-ir="-1" aria-label="Atrás" title="Atrás" disabled>←</button><button class="btn ico" data-ir="1" aria-label="Adelante" title="Adelante" disabled>→</button></span><button class="btn ico" id="casa" aria-label="Inicio: todas las notas" title="Inicio: todas las notas" hidden>🏠</button><h1 id="titulo">MindMap</h1><span id="sync"></span>
   <button class="btn primary ico" id="instalar" hidden>Instalar</button>
   <button class="btn ico" id="irglobal" hidden>Mapa global</button>
   <button class="btn ico" id="ajustes" aria-label="Ajustes" title="Ajustes" hidden>⚙</button><button class="ver" id="ver" hidden></button></header>
@@ -234,7 +234,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
   let root = null, notas = new Map(), adjuntos = new Map(), porClave = new Map(), porNombre = new Map(), adjNombre = new Map();
   // Lo que otra app guarda en una carpeta «.adjuntos» (Casas, por ejemplo) no sale en la lista ni en los mapas, pero sus fotos sí se ven en las notas.
   let ocultos = new Map(); const hAdj = r => adjuntos.get(r) || ocultos.get(r);
-  const VERSION = 'mindmap-v24'; // la misma que en sw.js
+  const VERSION = 'mindmap-v25'; // la misma que en sw.js
   // Carpetas añadidas: {n: nombre, h: handle, ok: si se puede leer}. Sus rutas empiezan por «@nombre/»; las de la principal, por nada.
   let montes = [];
   const monteDe = r => { if (!r || r[0] !== '@') return null; const s = clave(r.split('/')[0]).slice(1); return montes.find(m => clave(m.n) === s) || null; };
@@ -620,7 +620,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     setSync('Leyendo…'); setStatus('');
     montes = await recuerdaMontes(); for (const m of montes) m.ok = await permiso(m.h, pedir).catch(() => false); if (t !== turno) return;
     let vista1 = false; const muestra = () => {
-      vista1 = true; $('#inicio').hidden = true; $('#app').hidden = $('#ir').hidden = $('#pest').hidden = $('#ajustes').hidden = $('#irglobal').hidden = false;
+      vista1 = true; $('#inicio').hidden = true; $('#app').hidden = $('#ir').hidden = $('#casa').hidden = $('#pest').hidden = $('#ajustes').hidden = $('#irglobal').hidden = false;
       $('#titulo').textContent = document.title = root.name;
       const st = history.state && history.state.mm ? history.state : { vista: 'lista', ruta: ls('ultima') };
       pos = st.v === root.name && st.pos || 0; tope = Math.max(pos, +(sesion() || 0)); if (!pos) tope = st.v === root.name ? tope : 0;
@@ -1627,6 +1627,7 @@ dialog .fila{justify-content:flex-end;margin-top:14px}
     if (e.state.ruta && !rutaViva(e.state.ruta) && (va < 0 ? pos > 0 : pos < tope)) return history.go(va); // esa nota ya no existe: se salta
     aplica(e.state); pintaIr(); } });
   $('#pest').querySelectorAll('button').forEach(b => b.onclick = () => ve({ vista: b.dataset.v }));
+  $('#casa').onclick = () => { $('#q').value = ''; ve({ vista: 'lista' }); $('#arbol').scrollTop = 0; }; // la lista entera: sin búsqueda y desde arriba
   $('#irglobal').onclick = () => ve({ vista: vista === 'global' ? 'nota' : 'global' });
   $('#nueva').onclick = () => menu('Crear', [['📄 Nota', () => pideNueva(), 0, 'nota'], ['◇ Diagrama (draw.io)', () => pideDiagramaSuelto('diagrama'), 0, 'diag'], ['▣ Interfaz (draw.io)', () => pideDiagramaSuelto('interfaz'), 0, 'inter'], ['📁 Carpeta', () => pideCarpeta(), 0, 'dentro'], ['📂 Añadir otra carpeta del dispositivo', () => anadeCarpeta(), 0, 'monte']]); $('#nuevacar').onclick = () => pideCarpeta();
   $('#q').oninput = () => pintaLista();
